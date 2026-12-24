@@ -1,0 +1,2479 @@
+<div class="dashboard-page">
+  <header class="topbar">
+    <a class="brand" href="/dashboard">
+      <span class="brand-icon">J</span>
+
+      <span>
+        <strong>Jornada</strong>
+        <small>Control laboral</small>
+      </span>
+    </a>
+
+    <button type="button" class="logout-button" (click)="logout()">
+      Cerrar sesión
+    </button>
+  </header>
+
+  <main class="dashboard-content">
+    @if (isLoading()) {
+    <section class="status-card">
+      <span class="loader"></span>
+      <p>Cargando tu información...</p>
+    </section>
+    }
+
+    @if (!isLoading() && user(); as currentUser) {
+    <section class="welcome">
+      <div>
+        <span class="eyebrow">Panel principal</span>
+        <h1>Bienvenido a tu espacio de trabajo</h1>
+        <p>
+          Registra tu jornada y consulta su estado en tiempo real.
+        </p>
+      </div>
+
+      <span class="role-badge">
+        {{ currentUser.role === 'ADMIN'
+        ? 'Administrador'
+        : 'Trabajador' }}
+      </span>
+    </section>
+
+    @if (currentUser.role === 'EMPLOYEE') {
+    <section class="effective-schedule-card">
+      <div class="effective-schedule-header">
+        <div>
+          <p class="section-eyebrow">
+            Mi planificación
+          </p>
+
+          <h2>Horario previsto</h2>
+
+          <p>
+            Consulta el horario efectivo después de aplicar
+            las prioridades de contrato, mes, semana y día.
+          </p>
+        </div>
+
+        <div class="effective-schedule-date">
+          <label for="effectiveScheduleDate">
+            Fecha
+          </label>
+
+          <input id="effectiveScheduleDate" type="date" [value]="effectiveScheduleDate()"
+            (change)="changeEffectiveScheduleDate($event)" />
+        </div>
+      </div>
+
+      @if (loadingOwnEffectiveSchedule()) {
+      <div class="effective-schedule-empty">
+        Calculando el horario previsto...
+      </div>
+      } @else if (
+      ownEffectiveSchedule();
+      as schedule
+      ) {
+      <div class="effective-schedule-meta">
+        <span class="effective-scope-badge">
+          {{
+          getEffectiveScheduleScopeLabel(
+          schedule.scheduleScope
+          )
+          }}
+        </span>
+
+        <span>
+          {{ schedule.date | date:'dd/MM/yyyy' }}
+        </span>
+      </div>
+
+      @if (schedule.publicHoliday) {
+      <div class="effective-holiday-notice" [class.work-planned]="schedule.holidayWorkPlanned">
+        <div>
+          <strong>
+            {{
+            schedule.holidayWorkPlanned
+            ? 'Trabajo previsto en festivo'
+            : 'Festivo no laborable'
+            }}
+          </strong>
+
+          <span>
+            {{ schedule.holidayName || 'Día festivo' }}
+          </span>
+        </div>
+
+        <div>
+          <span>
+            {{
+            schedule.holidayWorkPlanned
+            ? 'Tiempo requerido'
+            : 'Tiempo justificado'
+            }}
+          </span>
+
+          <strong>
+            {{
+            formatDuration(
+            schedule.holidayWorkPlanned
+            ? schedule.requiredWorkSeconds
+            : schedule.justifiedAbsenceSeconds
+            )
+            }}
+          </strong>
+        </div>
+      </div>
+      } @else if (schedule.approvedLeave) {
+      <div class="effective-leave-notice">
+        <div>
+          <strong>Ausencia aprobada</strong>
+
+          <span>
+            {{
+            schedule.leaveType
+            ? getLeaveTypeLabel(schedule.leaveType)
+            : 'Ausencia justificada'
+            }}
+          </span>
+        </div>
+
+        <div>
+          <span>Tiempo justificado</span>
+
+          <strong>
+            {{
+            formatDuration(
+            schedule.justifiedAbsenceSeconds
+            )
+            }}
+          </strong>
+        </div>
+      </div>
+      }
+
+      @if (schedule.workingDay) {
+      <div class="effective-schedule-stats">
+        <article>
+          <span>Entrada prevista</span>
+          <strong>{{ schedule.startTime }}</strong>
+        </article>
+
+        <article>
+          <span>Salida prevista</span>
+
+          <strong>
+            {{ schedule.endTime }}
+
+            @if (schedule.endsNextDay) {
+            <small>día siguiente</small>
+            }
+          </strong>
+        </article>
+
+        <article>
+          <span>Duración bruta</span>
+
+          <strong>
+            {{
+            formatDuration(
+            schedule.grossSeconds
+            )
+            }}
+          </strong>
+        </article>
+
+        <article>
+          <span>Pausas no computables</span>
+
+          <strong>
+            {{
+            formatDuration(
+            schedule.unpaidBreakSeconds
+            )
+            }}
+          </strong>
+        </article>
+
+        <article class="effective-time">
+          <span>Tiempo efectivo previsto</span>
+
+          <strong>
+            {{
+            formatDuration(
+            schedule.plannedEffectiveSeconds
+            )
+            }}
+          </strong>
+        </article>
+
+        <article class="required-time" [class.justified]="
+              schedule.requiredWorkSeconds === 0
+            ">
+          <span>Tiempo requerido</span>
+
+          <strong>
+            {{
+            formatDuration(
+            schedule.requiredWorkSeconds
+            )
+            }}
+          </strong>
+        </article>
+      </div>
+
+      @if (schedule.breaks.length > 0) {
+      <div class="effective-schedule-breaks">
+        <h3>Pausas previstas</h3>
+
+        <div>
+          @for (
+          scheduleBreak of schedule.breaks;
+          track scheduleBreak.id
+          ) {
+          <article>
+            <strong>
+              {{ scheduleBreak.name }}
+            </strong>
+
+            <span>
+              {{ scheduleBreak.startTime }}
+              –
+              {{ scheduleBreak.endTime }}
+            </span>
+
+            <small>
+              {{
+              scheduleBreak.countsAsWork
+              ? 'Cuenta como trabajo'
+              : 'No cuenta como trabajo'
+              }}
+            </small>
+          </article>
+          }
+        </div>
+      </div>
+      }
+
+      @if (schedule.notes) {
+      <div class="effective-schedule-notes">
+        <strong>Observaciones</strong>
+        <p>{{ schedule.notes }}</p>
+      </div>
+      }
+      } @else {
+      <div class="effective-day-off">
+        <strong>Día libre</strong>
+
+        <p>
+          No tienes horas planificadas para esta fecha.
+        </p>
+      </div>
+      }
+      } @else {
+      <div class="effective-schedule-empty">
+        No existe una planificación para esta fecha.
+      </div>
+      }
+    </section>
+    }
+
+    @if (successMessage()) {
+    <div class="alert alert-success" role="status">
+      {{ successMessage() }}
+    </div>
+    }
+
+    @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">
+      {{ errorMessage() }}
+    </div>
+    }
+
+    @if (
+    currentUser.role === 'ADMIN' &&
+    totalPendingAdminRequests() > 0
+    ) {
+    <div class="pending-corrections-notice" role="status">
+      <div class="pending-corrections-notice-copy">
+        <span class="pending-corrections-icon">
+          !
+        </span>
+
+        <div>
+          <strong>
+            Tienes
+            {{ totalPendingAdminRequests() }}
+            {{
+            totalPendingAdminRequests() === 1
+            ? 'solicitud pendiente'
+            : 'solicitudes pendientes'
+            }}
+          </strong>
+
+          <p>
+            {{ pendingCorrectionRequests().length }}
+            de corrección y
+            {{ pendingLeaveRequests().length }}
+            de ausencia.
+          </p>
+        </div>
+      </div>
+
+      <div class="pending-notice-actions">
+        @if (pendingCorrectionRequests().length > 0) {
+        <button type="button" class="review-pending-button" (click)="scrollToPendingCorrections()">
+          Ver correcciones
+        </button>
+        }
+
+        @if (pendingLeaveRequests().length > 0) {
+        <button type="button" class="review-leave-pending-button" (click)="scrollToPendingLeaveRequests()">
+          Ver ausencias
+        </button>
+        }
+      </div>
+    </div>
+
+    <div class="pending-corrections-notice" role="status">
+      <div class="pending-corrections-notice-copy">
+        <span class="pending-corrections-icon">
+          !
+        </span>
+
+        <div>
+          <strong>
+            Tienes
+            {{ pendingCorrectionRequests().length }}
+            {{
+            pendingCorrectionRequests().length === 1
+            ? 'solicitud pendiente'
+            : 'solicitudes pendientes'
+            }}
+          </strong>
+
+          <p>
+            Revisa las correcciones solicitadas por los trabajadores.
+          </p>
+        </div>
+      </div>
+
+      <button type="button" class="review-pending-button" (click)="scrollToPendingCorrections()">
+        Revisar solicitudes
+      </button>
+    </div>
+    }
+
+    <section class="user-card">
+      <div class="avatar">
+        {{ currentUser.email.charAt(0).toUpperCase() }}
+      </div>
+
+      <div class="user-data">
+        <span>Sesión iniciada como</span>
+        <strong>{{ currentUser.email }}</strong>
+      </div>
+
+      <dl class="identifiers">
+        <div>
+          <dt>Usuario</dt>
+          <dd>#{{ currentUser.userId }}</dd>
+        </div>
+
+        <div>
+          <dt>Empresa</dt>
+          <dd>#{{ currentUser.companyId }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    @if (user()?.role === 'ADMIN') {
+    <a routerLink="/employees" class="employees-link">
+      Gestionar trabajadores
+    </a>
+    <section class="presence-card">
+      <div class="presence-header">
+        <div>
+          <p class="eyebrow">Estado actual</p>
+          <h2>Plantilla de hoy</h2>
+          <p>
+            Consulta quién está trabajando, en pausa o sin iniciar.
+          </p>
+        </div>
+
+        <button type="button" class="refresh-button" [disabled]="loadingPresence()" (click)="loadEmployeePresence()">
+          @if (loadingPresence()) {
+          Actualizando...
+          } @else {
+          Actualizar estado
+          }
+        </button>
+      </div>
+
+      <div class="presence-counters">
+        <article class="presence-counter working">
+          <span>Trabajando</span>
+          <strong>
+            {{ countPresenceStatus('WORKING') }}
+          </strong>
+        </article>
+
+        <article class="presence-counter break">
+          <span>En pausa</span>
+          <strong>
+            {{ countPresenceStatus('ON_BREAK') }}
+          </strong>
+        </article>
+
+        <article class="presence-counter completed">
+          <span>Finalizaron</span>
+          <strong>
+            {{ countPresenceStatus('COMPLETED') }}
+          </strong>
+        </article>
+
+        <article class="presence-counter not-started">
+          <span>Sin iniciar</span>
+          <strong>
+            {{ countPresenceStatus('NOT_STARTED') }}
+          </strong>
+        </article>
+
+        <article class="presence-counter disabled">
+          <span>Desactivados</span>
+          <strong>
+            {{ countPresenceStatus('DISABLED') }}
+          </strong>
+        </article>
+      </div>
+
+      @if (loadingPresence()) {
+      <div class="empty-state">
+        Cargando estado de la plantilla...
+      </div>
+      } @else if (employeePresence().length === 0) {
+      <div class="empty-state">
+        Todavía no hay trabajadores registrados.
+      </div>
+      } @else {
+      <div class="presence-list">
+        @for (
+        presence of employeePresence();
+        track presence.employeeId
+        ) {
+        <article class="presence-item">
+          <div class="avatar">
+            {{ presence.firstName.charAt(0) }}
+            {{ presence.lastName.charAt(0) }}
+          </div>
+
+          <div class="presence-person">
+            <strong>
+              {{ presence.firstName }}
+              {{ presence.lastName }}
+            </strong>
+
+            <span>{{ presence.email }}</span>
+
+            @if (presence.startedAt) {
+            <small>
+              Entrada:
+              {{ presence.startedAt | date:'HH:mm:ss' }}
+            </small>
+            }
+          </div>
+
+          <div class="presence-actions">
+            <span class="presence-status" [class.working]="presence.workStatus === 'WORKING'"
+              [class.on-break]="presence.workStatus === 'ON_BREAK'"
+              [class.completed]="presence.workStatus === 'COMPLETED'"
+              [class.disabled]="presence.workStatus === 'DISABLED'">
+              {{ getPresenceLabel(presence.workStatus) }}
+            </span>
+
+            <a class="view-sessions-link" [routerLink]="['/employees']" [queryParams]="{
+      employeeId: presence.employeeId
+    }">
+              Ver jornadas
+            </a>
+          </div>
+        </article>
+        }
+      </div>
+      }
+    </section>
+    }
+
+    <section class="workday-card">
+      @if (currentSession(); as session) {
+      <div class="workday-heading">
+        <div>
+          <span class="section-label">Jornada actual</span>
+          <h2>{{ session.workDate | date:'dd/MM/yyyy' }}</h2>
+        </div>
+
+        <span class="status-badge" [class.status-working]="session.status === 'WORKING'"
+          [class.status-break]="session.status === 'ON_BREAK'">
+          {{ session.status === 'WORKING'
+          ? 'Trabajando'
+          : 'En pausa' }}
+        </span>
+      </div>
+
+      <div class="workday-stats">
+        <article>
+          <span>Hora de entrada</span>
+          <strong>
+            {{ session.startedAt | date:'HH:mm:ss' }}
+          </strong>
+        </article>
+        <article>
+          <span>Tiempo trabajado</span>
+          <strong>
+            {{ formatDuration(workedSeconds()) }}
+          </strong>
+        </article>
+        <article>
+          <span>Tiempo de pausas</span>
+          <strong>
+            {{ formatDuration(session.totalBreakSeconds) }}
+          </strong>
+        </article>
+
+        @if (session.activeBreakStartedAt) {
+        <article>
+          <span>Pausa actual</span>
+          <strong>
+            {{ formatDuration(currentBreakSeconds()) }}
+          </strong>
+        </article>
+        }
+      </div>
+
+      <div class="workday-actions">
+        @if (session.status === 'WORKING') {
+        <button type="button" class="action-button pause-button" [disabled]="isProcessing()" (click)="startBreak()">
+          Iniciar pausa
+        </button>
+        }
+
+        @if (session.status === 'ON_BREAK') {
+        <button type="button" class="action-button resume-button" [disabled]="isProcessing()" (click)="endBreak()">
+          Finalizar pausa
+        </button>
+        }
+
+        <button type="button" class="action-button end-button" [disabled]="isProcessing()" (click)="endWork()">
+          Fichar salida
+        </button>
+      </div>
+      } @else {
+      <div class="empty-workday">
+        <span class="clock-icon">⏱</span>
+        <span class="section-label">Jornada de hoy</span>
+        <h2>No tienes una jornada activa</h2>
+        <p>
+          Pulsa el botón cuando comiences a trabajar.
+        </p>
+
+        <button type="button" class="action-button start-button" [disabled]="isProcessing()" (click)="startWork()">
+          @if (isProcessing()) {
+          Registrando...
+          } @else {
+          Fichar entrada
+          }
+        </button>
+      </div>
+      }
+    </section>
+
+
+    <section class="weekly-progress-card">
+      <div class="weekly-progress-header">
+        <div>
+          <p class="section-eyebrow">Mi semana</p>
+          <h2>Resumen semanal</h2>
+          <p>
+            Consulta tu jornada contratada y las horas registradas.
+          </p>
+        </div>
+
+        <div class="week-date-control">
+          <label for="dashboardSummaryDate">
+            Selecciona una fecha de la semana
+          </label>
+
+          <input id="dashboardSummaryDate" type="date" [value]="summaryDate()" (change)="changeSummaryDate($event)" />
+        </div>
+      </div>
+
+      @if (loadingWeeklySummary()) {
+      <div class="weekly-loading">
+        Calculando resumen semanal...
+      </div>
+      } @else if (weeklySummary(); as summary) {
+      <p class="weekly-period">
+        Del
+        <strong>
+          {{ summary.weekStart | date:'dd/MM/yyyy' }}
+        </strong>
+        al
+        <strong>
+          {{ summary.weekEnd | date:'dd/MM/yyyy' }}
+        </strong>
+      </p>
+
+      @if (!summary.completeContractWeek) {
+      <div class="weekly-warning">
+        Esta no es una semana contractual completa. El exceso
+        no se clasifica para este periodo.
+      </div>
+      }
+
+      @if (!summary.scheduleConfigured) {
+      <div class="weekly-warning">
+        No existe una planificación específica para esta semana.
+        Las horas previstas se han calculado usando el contrato.
+      </div>
+      }
+
+      <div class="weekly-stats">
+        <article class="weekly-stat contracted">
+          <span>Contratadas</span>
+          <strong>
+            {{ formatDuration(summary.contractedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="weekly-stat planned">
+          <span>Planificadas</span>
+
+          <strong>
+            {{ formatDuration(summary.plannedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="weekly-stat vacation">
+          <span>Vacaciones</span>
+
+          <strong>
+            {{ formatDuration(summary.vacationSeconds) }}
+          </strong>
+        </article>
+
+        <article class="weekly-stat justified">
+          <span>Otras ausencias justificadas</span>
+
+          <strong>
+            {{
+            formatDuration(
+            summary.otherJustifiedAbsenceSeconds
+            )
+            }}
+          </strong>
+        </article>
+        <article class="weekly-stat holiday">
+          <span>Festivos</span>
+
+          <strong>
+            {{ formatDuration(summary.holidaySeconds) }}
+          </strong>
+        </article>
+
+        <article class="weekly-stat accounted">
+          <span>Total computado</span>
+
+          <strong>
+            {{ formatDuration(summary.accountedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="weekly-stat missing">
+          <span>Horas pendientes</span>
+
+          <strong>
+            {{ formatDuration(summary.missingSeconds) }}
+          </strong>
+        </article>
+
+        <article class="weekly-stat worked">
+          <span>Trabajadas</span>
+          <strong>
+            {{ formatDuration(summary.totalWorkedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="weekly-stat remaining">
+          <span>Restantes</span>
+          <strong>
+            {{ formatDuration(summary.missingSeconds) }}
+          </strong>
+        </article>
+
+        <article class="weekly-stat breaks">
+          <span>Pausas</span>
+          <strong>
+            {{ formatDuration(summary.totalBreakSeconds) }}
+          </strong>
+        </article>
+
+        <article class="weekly-stat ordinary">
+          <span>Ordinarias diurnas</span>
+          <strong>
+            {{ formatDuration(summary.ordinaryDaySeconds) }}
+          </strong>
+        </article>
+
+        <article class="weekly-stat night">
+          <span>Ordinarias nocturnas</span>
+          <strong>
+            {{ formatDuration(summary.ordinaryNightSeconds) }}
+          </strong>
+        </article>
+
+        <article class="weekly-stat overtime">
+          <span>
+            {{
+            summary.excessClassification === 'COMPLEMENTARY'
+            ? 'Complementarias diurnas'
+            : 'Posibles extras diurnas'
+            }}
+          </span>
+
+          <strong>
+            {{ formatDuration(summary.overtimeDaySeconds) }}
+          </strong>
+        </article>
+
+        <article class="weekly-stat overtime-night">
+          <span>
+            {{
+            summary.excessClassification === 'COMPLEMENTARY'
+            ? 'Complementarias nocturnas'
+            : 'Posibles extras nocturnas'
+            }}
+          </span>
+
+          <strong>
+            {{ formatDuration(summary.overtimeNightSeconds) }}
+          </strong>
+        </article>
+      </div>
+      }
+    </section>
+
+    @if (currentUser.role === 'EMPLOYEE') {
+    <section class="weekly-balance-card">
+      <div class="weekly-balance-header">
+        <div>
+          <p class="section-eyebrow">
+            Planificación y registro
+          </p>
+
+          <h2>Comparación semanal</h2>
+
+          <p>
+            Compara el horario previsto con las jornadas,
+            pausas y ausencias registradas.
+          </p>
+        </div>
+
+        @if (weeklyWorkBalance(); as balance) {
+        <span class="weekly-balance-period">
+          {{ balance.weekStart | date:'dd/MM/yyyy' }}
+          –
+          {{ balance.weekEnd | date:'dd/MM/yyyy' }}
+        </span>
+        }
+      </div>
+
+      @if (loadingWeeklyWorkBalance()) {
+      <div class="weekly-balance-empty">
+        Calculando comparación semanal...
+      </div>
+      } @else if (weeklyWorkBalance(); as balance) {
+      <div class="weekly-balance-totals">
+        <article class="balance-total planned">
+          <span>Planificadas</span>
+          <strong>
+            {{ formatDuration(balance.plannedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="balance-total worked">
+          <span>Trabajadas</span>
+          <strong>
+            {{ formatDuration(balance.workedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="balance-total holiday-worked">
+          <span>Trabajadas en festivo</span>
+          <strong>
+            {{ formatDuration(balance.holidayWorkedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="balance-total justified">
+          <span>Justificadas</span>
+          <strong>
+            {{ formatDuration(balance.justifiedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="balance-total accounted">
+          <span>Contabilizadas</span>
+          <strong>
+            {{ formatDuration(balance.accountedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="balance-total missing">
+          <span>Pendientes</span>
+          <strong>
+            {{ formatDuration(balance.missingSeconds) }}
+          </strong>
+        </article>
+
+        <article class="balance-total excess">
+          <span>Exceso</span>
+          <strong>
+            {{ formatDuration(balance.excessSeconds) }}
+          </strong>
+        </article>
+      </div>
+
+      <div class="weekly-balance-table-wrapper">
+        <table class="weekly-balance-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Planificadas</th>
+              <th>Trabajadas</th>
+              <th>Pausas</th>
+              <th>Justificadas</th>
+              <th>Contabilizadas</th>
+              <th>Pendientes</th>
+              <th>Exceso</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (day of balance.days; track day.date) {
+            <tr [class.balance-day-warning]="
+            day.status === 'INCOMPLETE'
+          " [class.balance-day-success]="
+            day.status === 'COMPLETED'
+          " [class.balance-day-leave]="
+            day.status === 'JUSTIFIED_ABSENCE'
+          " [class.balance-day-excess]="
+            day.status === 'EXCESS'
+          ">
+              <td>
+                <strong>
+                  @switch (day.dayOfWeek) {
+                  @case ('MONDAY') {
+                  Lunes
+                  }
+                  @case ('TUESDAY') {
+                  Martes
+                  }
+                  @case ('WEDNESDAY') {
+                  Miércoles
+                  }
+                  @case ('THURSDAY') {
+                  Jueves
+                  }
+                  @case ('FRIDAY') {
+                  Viernes
+                  }
+                  @case ('SATURDAY') {
+                  Sábado
+                  }
+                  @case ('SUNDAY') {
+                  Domingo
+                  }
+                  }
+                </strong>
+
+                <small>
+                  {{ day.date | date:'dd/MM/yyyy' }}
+                </small>
+              </td>
+
+              <td>
+                {{ formatDuration(day.plannedSeconds) }}
+              </td>
+
+              <td>
+                {{ formatDuration(day.workedSeconds) }}
+
+                @if (day.holidayWorkedSeconds > 0) {
+                <small class="holiday-worked-detail">
+                  Festivo:
+                  {{ formatDuration(day.holidayWorkedSeconds) }}
+                </small>
+                }
+              </td>
+
+              <td>
+                {{ formatDuration(day.breakSeconds) }}
+              </td>
+
+              <td>
+                {{ formatDuration(day.justifiedSeconds) }}
+              </td>
+
+              <td>
+                {{ formatDuration(day.accountedSeconds) }}
+              </td>
+
+              <td>
+                <span class="balance-value" [class.has-missing]="day.missingSeconds > 0">
+                  {{ formatDuration(day.missingSeconds) }}
+                </span>
+              </td>
+
+              <td>
+                <span class="balance-value" [class.has-excess]="day.excessSeconds > 0">
+                  {{ formatDuration(day.excessSeconds) }}
+                </span>
+              </td>
+
+              <td>
+                <span class="daily-balance-status" [class.holiday]="day.status === 'HOLIDAY'"
+                  [class.day-off]="day.status === 'DAY_OFF'" [class.justified]="
+                day.status === 'JUSTIFIED_ABSENCE'
+              " [class.not-started]="
+                day.status === 'NOT_STARTED'
+              " [class.in-progress]="
+                day.status === 'IN_PROGRESS'
+              " [class.incomplete]="
+                day.status === 'INCOMPLETE'
+              " [class.completed]="
+                day.status === 'COMPLETED'
+              " [class.excess]="day.status === 'EXCESS'">
+                  @switch (day.status) {
+                  @case ('DAY_OFF') {
+                  Descanso
+                  }
+                  @case ('HOLIDAY') {
+                  Festivo
+                  }
+                  @case ('JUSTIFIED_ABSENCE') {
+                  Ausencia justificada
+                  }
+                  @case ('NOT_STARTED') {
+                  Sin iniciar
+                  }
+                  @case ('IN_PROGRESS') {
+                  En curso
+                  }
+                  @case ('INCOMPLETE') {
+                  Incompleta
+                  }
+                  @case ('COMPLETED') {
+                  Completada
+                  }
+                  @case ('EXCESS') {
+                  Con exceso
+                  }
+                  }
+                </span>
+                @if (day.publicHoliday && day.holidayName) {
+                <small class="daily-holiday-name">
+                  {{ day.holidayName }}
+                </small>
+                }
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      } @else {
+      <div class="weekly-balance-empty">
+        No se pudo obtener la comparación de esta semana.
+      </div>
+      }
+    </section>
+    }
+
+    <section class="personal-report-card">
+      <div class="personal-report-copy">
+        <p class="section-eyebrow">Mi informe mensual</p>
+        <h2>Descargar registro personal</h2>
+        <p>
+          Descarga tus jornadas, pausas y resúmenes semanales
+          en un archivo compatible con Excel.
+        </p>
+      </div>
+
+      <div class="personal-report-controls">
+        <div class="personal-report-field">
+          <label for="personalReportMonth">
+            Mes del informe
+          </label>
+
+          <input id="personalReportMonth" type="month" [value]="reportMonth()" (change)="changeReportMonth($event)" />
+        </div>
+
+        <button type="button" class="personal-report-button" [disabled]="downloadingMonthlyReport()"
+          (click)="downloadOwnMonthlyReport()">
+          @if (downloadingMonthlyReport()) {
+          Preparando archivo...
+          } @else {
+          Descargar mi CSV
+          }
+        </button>
+        <button type="button" class="personal-report-pdf-button" [disabled]="downloadingMonthlyPdf()"
+          (click)="downloadOwnMonthlyPdf()">
+          @if (downloadingMonthlyPdf()) {
+          Preparando PDF...
+          } @else {
+          Descargar mi PDF
+          }
+        </button>
+        @if (currentUser.role === 'ADMIN') {
+        <button type="button" class="company-report-pdf-button" [disabled]="downloadingCompanyPdf()"
+          (click)="downloadCompanyMonthlyPdf()">
+          @if (downloadingCompanyPdf()) {
+          Preparando informe de empresa...
+          } @else {
+          Descargar PDF de empresa
+          }
+        </button>
+        }
+      </div>
+    </section>
+
+    @if (currentUser.role === 'EMPLOYEE') {
+    <section class="leave-management-card">
+      <div class="leave-management-header">
+        <div>
+          <p class="section-eyebrow">
+            Ausencias y vacaciones
+          </p>
+
+          <h2>Solicitar una ausencia</h2>
+
+          <p>
+            Selecciona el tipo, las fechas y explica el motivo.
+          </p>
+        </div>
+      </div>
+
+      <div class="leave-request-form">
+        <div class="leave-form-grid">
+          <div class="leave-field">
+            <label for="leaveType">
+              Tipo de ausencia
+            </label>
+
+            <select id="leaveType" [value]="leaveType()" (change)="changeLeaveType($event)">
+              <option value="VACATION">
+                Vacaciones
+              </option>
+
+              <option value="MEDICAL_LEAVE">
+                Permiso médico
+              </option>
+
+              <option value="PERSONAL_LEAVE">
+                Permiso personal
+              </option>
+
+              <option value="OTHER">
+                Otra ausencia
+              </option>
+            </select>
+          </div>
+
+          <div class="leave-field">
+            <label for="leaveStartDate">
+              Fecha inicial
+            </label>
+
+            <input id="leaveStartDate" type="date" [value]="leaveStartDate()" (change)="changeLeaveStartDate($event)" />
+          </div>
+
+          <div class="leave-field">
+            <label for="leaveEndDate">
+              Fecha final
+            </label>
+
+            <input id="leaveEndDate" type="date" [value]="leaveEndDate()" [min]="leaveStartDate()"
+              (change)="changeLeaveEndDate($event)" />
+          </div>
+        </div>
+
+        <div class="leave-field">
+          <label for="leaveReason">
+            Motivo
+          </label>
+
+          <textarea id="leaveReason" rows="4" maxlength="500" [value]="leaveReason()"
+            (input)="changeLeaveReason($event)" placeholder="Explica brevemente el motivo de la solicitud"></textarea>
+
+          <small>
+            {{ leaveReason().length }}/500 caracteres
+          </small>
+        </div>
+
+        <div class="leave-submit-row">
+          <button type="button" class="submit-leave-button" (click)="submitLeaveRequest()"
+            [disabled]="submittingLeaveRequest()">
+            @if (submittingLeaveRequest()) {
+            Enviando solicitud...
+            } @else {
+            Enviar solicitud
+            }
+          </button>
+        </div>
+      </div>
+
+      <div class="leave-history-header">
+        <div>
+          <h3>Mis solicitudes</h3>
+          <p>
+            Consulta su estado y la respuesta de administración.
+          </p>
+        </div>
+
+        <span class="leave-request-count">
+          {{ ownLeaveRequests().length }}
+          {{
+          ownLeaveRequests().length === 1
+          ? 'solicitud'
+          : 'solicitudes'
+          }}
+        </span>
+      </div>
+
+      @if (loadingLeaveRequests()) {
+      <div class="leave-empty-state">
+        Cargando solicitudes...
+      </div>
+      } @else if (ownLeaveRequests().length === 0) {
+      <div class="leave-empty-state">
+        Todavía no has solicitado ninguna ausencia.
+      </div>
+      } @else {
+      <div class="leave-request-list">
+        @for (
+        request of ownLeaveRequests();
+        track request.id
+        ) {
+        <article class="leave-request-item">
+          <div class="leave-request-item-header">
+            <div>
+              <strong>
+                {{ getLeaveTypeLabel(request.type) }}
+              </strong>
+
+              <span>
+                Del
+                {{ request.startDate | date:'dd/MM/yyyy' }}
+                al
+                {{ request.endDate | date:'dd/MM/yyyy' }}
+              </span>
+
+              <small>
+                {{ request.totalDays }}
+                {{
+                request.totalDays === 1
+                ? 'día'
+                : 'días'
+                }}
+              </small>
+            </div>
+
+            <span class="leave-status" [class.pending]="request.status === 'PENDING'"
+              [class.approved]="request.status === 'APPROVED'" [class.rejected]="request.status === 'REJECTED'"
+              [class.cancelled]="request.status === 'CANCELLED'">
+              {{ getLeaveStatusLabel(request.status) }}
+            </span>
+          </div>
+
+          <div class="leave-reason">
+            <span>Motivo</span>
+            <p>{{ request.reason }}</p>
+          </div>
+
+          @if (request.reviewComment) {
+          <div class="leave-review">
+            <span>Respuesta de administración</span>
+            <p>{{ request.reviewComment }}</p>
+
+            @if (request.reviewedAt) {
+            <small>
+              Revisada el
+              {{
+              request.reviewedAt |
+              date:'dd/MM/yyyy HH:mm'
+              }}
+            </small>
+            }
+          </div>
+          }
+
+          @if (request.status === 'PENDING') {
+          <div class="leave-item-actions">
+            <button type="button" class="cancel-leave-button" (click)="cancelLeaveRequest(request.id)" [disabled]="
+                    cancellingLeaveRequestId() !== null
+                  ">
+              @if (
+              cancellingLeaveRequestId() === request.id
+              ) {
+              Cancelando...
+              } @else {
+              Cancelar solicitud
+              }
+            </button>
+          </div>
+          }
+        </article>
+        }
+      </div>
+      }
+    </section>
+    }
+
+    <section class="history-card">
+      <div class="history-heading">
+        <div>
+          <span class="section-label">Registro personal</span>
+          <h2>Historial de jornadas</h2>
+        </div>
+
+        <span class="history-count">
+          {{ workHistory().length }}
+          {{ workHistory().length === 1 ? 'jornada' : 'jornadas' }}
+        </span>
+      </div>
+
+      @if (workHistory().length > 0) {
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Entrada</th>
+              <th>Salida</th>
+              <th>Pausas</th>
+              <th>Trabajo efectivo</th>
+              <th>Ubicación</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (session of workHistory(); track session.id) {
+            <tr>
+              <td>
+                {{ session.workDate | date:'dd/MM/yyyy' }}
+              </td>
+
+              <td>
+                {{ session.startedAt | date:'HH:mm:ss' }}
+              </td>
+
+              <td>
+                @if (session.endedAt) {
+                {{ session.endedAt | date:'HH:mm:ss' }}
+                } @else {
+                —
+                }
+              </td>
+
+              <td>
+                {{ formatDuration(session.totalBreakSeconds) }}
+              </td>
+
+              <td>
+                @if (session.totalWorkedSeconds !== null) {
+                {{
+                formatDuration(
+                session.totalWorkedSeconds
+                )
+                }}
+                } @else {
+                En curso
+                }
+              </td>
+
+              <td>
+                <div class="session-location">
+                  @if (
+                  session.startLatitude !== null &&
+                  session.startLongitude !== null
+                  ) {
+                  <a [href]="getLocationMapUrl(
+          session.startLatitude,
+          session.startLongitude
+        )" target="_blank" rel="noopener noreferrer">
+                    Ver entrada
+                  </a>
+
+                  <small>
+                    {{
+                    formatLocationAccuracy(
+                    session.startAccuracyMeters
+                    )
+                    }}
+                  </small>
+                  } @else {
+                  <span>Entrada sin ubicación</span>
+                  }
+
+                  @if (
+                  session.endLatitude !== null &&
+                  session.endLongitude !== null
+                  ) {
+                  <a [href]="getLocationMapUrl(
+          session.endLatitude,
+          session.endLongitude
+        )" target="_blank" rel="noopener noreferrer">
+                    Ver salida
+                  </a>
+
+                  <small>
+                    {{
+                    formatLocationAccuracy(
+                    session.endAccuracyMeters
+                    )
+                    }}
+                  </small>
+                  } @else {
+                  <span>Salida sin ubicación</span>
+                  }
+                </div>
+              </td>
+
+              <td>
+                <span class="table-status" [class.table-working]="
+                    session.status === 'WORKING'
+                  " [class.table-break]="
+                    session.status === 'ON_BREAK'
+                  " [class.table-completed]="
+                    session.status === 'COMPLETED'
+                  ">
+                  @switch (session.status) {
+                  @case ('WORKING') {
+                  Trabajando
+                  }
+                  @case ('ON_BREAK') {
+                  En pausa
+                  }
+                  @case ('COMPLETED') {
+                  Finalizada
+                  }
+                  }
+                </span>
+              </td>
+              <td class="history-actions">
+                @if (
+                currentUser.role === 'EMPLOYEE' &&
+                session.status === 'COMPLETED'
+                ) {
+                @if (hasPendingCorrectionRequest(session.id)) {
+                <span class="pending-correction-label">
+                  Corrección pendiente
+                </span>
+                } @else {
+                <button type="button" class="request-correction-button" (click)="openCorrectionRequest(session)">
+                  Solicitar corrección
+                </button>
+                }
+                } @else {
+                <span class="no-action">—</span>
+                }
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      } @else {
+      <div class="empty-history">
+        <span>📅</span>
+        <p>Todavía no hay jornadas registradas.</p>
+      </div>
+      }
+    </section>
+
+    @if (currentUser.role === 'EMPLOYEE') {
+    @if (selectedCorrectionSession(); as correctionSession) {
+    <section class="correction-request-card">
+      <div class="correction-request-header">
+        <div>
+          <p class="section-eyebrow">
+            Solicitud de corrección
+          </p>
+
+          <h2>
+            Jornada del
+            {{ correctionSession.workDate | date:'dd/MM/yyyy' }}
+          </h2>
+
+          <p>
+            Indica el horario correcto y explica el motivo
+            de la modificación.
+          </p>
+        </div>
+
+        <button type="button" class="close-correction-button" (click)="closeCorrectionRequest()"
+          [disabled]="submittingCorrectionRequest()" aria-label="Cerrar formulario">
+          ×
+        </button>
+      </div>
+
+      <div class="correction-original-data">
+        <span>
+          Entrada registrada:
+          <strong>
+            {{ correctionSession.startedAt | date:'HH:mm' }}
+          </strong>
+        </span>
+
+        <span>
+          Salida registrada:
+          <strong>
+            {{ correctionSession.endedAt | date:'HH:mm' }}
+          </strong>
+        </span>
+      </div>
+
+      <div class="correction-fields">
+        <div class="correction-field">
+          <label for="requestedStartedAt">
+            Entrada correcta
+          </label>
+
+          <input id="requestedStartedAt" type="datetime-local" [value]="correctionStartedAt()"
+            (change)="changeCorrectionStartedAt($event)" />
+        </div>
+
+        <div class="correction-field">
+          <label for="requestedEndedAt">
+            Salida correcta
+          </label>
+
+          <input id="requestedEndedAt" type="datetime-local" [value]="correctionEndedAt()"
+            (change)="changeCorrectionEndedAt($event)" />
+        </div>
+      </div>
+
+      <div class="correction-field">
+        <label for="correctionReason">
+          Motivo de la solicitud
+        </label>
+
+        <textarea id="correctionReason" rows="4" maxlength="500" [value]="correctionReason()"
+          (input)="changeCorrectionReason($event)"
+          placeholder="Explica por qué necesitas corregir esta jornada"></textarea>
+
+        <small>
+          {{ correctionReason().length }}/500 caracteres
+        </small>
+      </div>
+
+      <div class="correction-request-actions">
+        <button type="button" class="cancel-correction-button" (click)="closeCorrectionRequest()"
+          [disabled]="submittingCorrectionRequest()">
+          Cancelar
+        </button>
+
+        <button type="button" class="submit-correction-button" (click)="submitCorrectionRequest()"
+          [disabled]="submittingCorrectionRequest()">
+          @if (submittingCorrectionRequest()) {
+          Enviando solicitud...
+          } @else {
+          Enviar solicitud
+          }
+        </button>
+      </div>
+    </section>
+    }
+    }
+
+    @if (currentUser.role === 'EMPLOYEE') {
+    <section class="correction-history-card">
+      <div class="correction-history-header">
+        <div>
+          <p class="section-eyebrow">
+            Seguimiento
+          </p>
+
+          <h2>Mis solicitudes de corrección</h2>
+
+          <p>
+            Consulta el estado y la respuesta de administración.
+          </p>
+        </div>
+
+        <span class="correction-request-count">
+          {{ ownCorrectionRequests().length }}
+          {{
+          ownCorrectionRequests().length === 1
+          ? 'solicitud'
+          : 'solicitudes'
+          }}
+        </span>
+      </div>
+
+      @if (loadingCorrectionRequests()) {
+      <div class="correction-empty-state">
+        Cargando solicitudes...
+      </div>
+      } @else if (ownCorrectionRequests().length === 0) {
+      <div class="correction-empty-state">
+        Todavía no has enviado solicitudes de corrección.
+      </div>
+      } @else {
+      <div class="correction-request-list">
+        @for (
+        request of ownCorrectionRequests();
+        track request.id
+        ) {
+        <article class="correction-request-item">
+          <div class="correction-request-item-header">
+            <div>
+              <strong>
+                Jornada del
+                {{ request.workDate | date:'dd/MM/yyyy' }}
+              </strong>
+
+              <small>
+                Solicitud enviada el
+                {{ request.createdAt | date:'dd/MM/yyyy HH:mm' }}
+              </small>
+            </div>
+
+            <span class="correction-status" [class.pending]="request.status === 'PENDING'"
+              [class.approved]="request.status === 'APPROVED'" [class.rejected]="request.status === 'REJECTED'">
+              {{ getCorrectionStatusLabel(request.status) }}
+            </span>
+          </div>
+
+          <div class="correction-comparison">
+            <div class="correction-time-block original">
+              <span>Horario registrado</span>
+
+              <strong>
+                @if (
+                request.originalStartedAt &&
+                request.originalEndedAt
+                ) {
+                {{
+                request.originalStartedAt |
+                date:'dd/MM/yyyy HH:mm'
+                }}
+                –
+                {{
+                request.originalEndedAt |
+                date:'dd/MM/yyyy HH:mm'
+                }}
+                } @else {
+                No disponible
+                }
+              </strong>
+            </div>
+
+            <div class="correction-time-arrow">
+              →
+            </div>
+
+            <div class="correction-time-block requested">
+              <span>Horario solicitado</span>
+
+              <strong>
+                {{
+                request.requestedStartedAt |
+                date:'dd/MM/yyyy HH:mm'
+                }}
+                –
+                {{
+                request.requestedEndedAt |
+                date:'dd/MM/yyyy HH:mm'
+                }}
+              </strong>
+            </div>
+          </div>
+
+          <div class="correction-reason">
+            <span>Motivo</span>
+            <p>{{ request.reason }}</p>
+          </div>
+
+          @if (request.reviewComment) {
+          <div class="correction-review">
+            <span>Respuesta de administración</span>
+            <p>{{ request.reviewComment }}</p>
+
+            @if (request.reviewedAt) {
+            <small>
+              Revisada el
+              {{
+              request.reviewedAt |
+              date:'dd/MM/yyyy HH:mm'
+              }}
+            </small>
+            }
+          </div>
+          }
+        </article>
+        }
+      </div>
+      }
+    </section>
+    }
+
+    @if (currentUser.role === 'ADMIN') {
+    <section id="pendingCorrectionsSection" class="admin-corrections-card">
+      <div class="admin-corrections-header">
+        <div>
+          <p class="section-eyebrow">
+            Administración
+          </p>
+
+          <h2>Solicitudes de corrección</h2>
+
+          <p>
+            Revisa los horarios solicitados antes de modificar
+            una jornada.
+          </p>
+        </div>
+
+        <div class="admin-corrections-header-actions">
+          <span class="pending-request-count">
+            {{ pendingCorrectionRequests().length }}
+            pendientes
+          </span>
+
+          <button type="button" class="refresh-corrections-button" (click)="loadPendingCorrectionRequests()"
+            [disabled]="loadingPendingCorrections()">
+            @if (loadingPendingCorrections()) {
+            Actualizando...
+            } @else {
+            Actualizar
+            }
+          </button>
+        </div>
+      </div>
+
+      @if (loadingPendingCorrections()) {
+      <div class="correction-empty-state">
+        Cargando solicitudes pendientes...
+      </div>
+      } @else if (pendingCorrectionRequests().length === 0) {
+      <div class="correction-empty-state">
+        No hay solicitudes pendientes.
+      </div>
+      } @else {
+      <div class="admin-correction-list">
+        @for (
+        request of pendingCorrectionRequests();
+        track request.id
+        ) {
+        <article class="admin-correction-item">
+          <div class="admin-correction-item-header">
+            <div>
+              <strong>
+                {{ request.employeeFirstName }}
+                {{ request.employeeLastName }}
+              </strong>
+
+              <span>
+                Jornada del
+                {{ request.workDate | date:'dd/MM/yyyy' }}
+              </span>
+
+              <small>
+                Solicitada el
+                {{ request.createdAt | date:'dd/MM/yyyy HH:mm' }}
+              </small>
+            </div>
+
+            <span class="correction-status pending">
+              Pendiente
+            </span>
+          </div>
+
+          <div class="correction-comparison">
+            <div class="correction-time-block original">
+              <span>Horario registrado</span>
+
+              <strong>
+                @if (
+                request.originalStartedAt &&
+                request.originalEndedAt
+                ) {
+                {{
+                request.originalStartedAt |
+                date:'dd/MM/yyyy HH:mm'
+                }}
+                –
+                {{
+                request.originalEndedAt |
+                date:'dd/MM/yyyy HH:mm'
+                }}
+                } @else {
+                No disponible
+                }
+              </strong>
+            </div>
+
+            <div class="correction-time-arrow">
+              →
+            </div>
+
+            <div class="correction-time-block requested">
+              <span>Horario solicitado</span>
+
+              <strong>
+                {{
+                request.requestedStartedAt |
+                date:'dd/MM/yyyy HH:mm'
+                }}
+                –
+                {{
+                request.requestedEndedAt |
+                date:'dd/MM/yyyy HH:mm'
+                }}
+              </strong>
+            </div>
+          </div>
+
+          <div class="correction-reason">
+            <span>Motivo del trabajador</span>
+            <p>{{ request.reason }}</p>
+          </div>
+
+          <div class="admin-review-field">
+            <label [for]="'reviewComment-' + request.id">
+              Comentario de administración
+            </label>
+
+            <textarea [id]="'reviewComment-' + request.id" rows="3" maxlength="500"
+              placeholder="Obligatorio para rechazar; opcional para aprobar" [value]="
+                  correctionReviewComments()[request.id] || ''
+                " (input)="
+                  changeCorrectionReviewComment(
+                    request.id,
+                    $event
+                  )
+                "></textarea>
+          </div>
+
+          <div class="admin-correction-actions">
+            <button type="button" class="reject-correction-button" (click)="rejectCorrectionRequest(request.id)"
+              [disabled]="
+                  reviewingCorrectionRequestId() !== null
+                ">
+              @if (
+              reviewingCorrectionRequestId() === request.id
+              ) {
+              Procesando...
+              } @else {
+              Rechazar
+              }
+            </button>
+
+            <button type="button" class="approve-correction-button" (click)="approveCorrectionRequest(request.id)"
+              [disabled]="
+                  reviewingCorrectionRequestId() !== null
+                ">
+              @if (
+              reviewingCorrectionRequestId() === request.id
+              ) {
+              Procesando...
+              } @else {
+              Aprobar y corregir
+              }
+            </button>
+          </div>
+        </article>
+        }
+      </div>
+      }
+    </section>
+
+
+    <section id="pendingLeaveRequestsSection" class="admin-leave-card">
+      <div class="admin-leave-header">
+        <div>
+          <p class="section-eyebrow">
+            Ausencias y vacaciones
+          </p>
+
+          <h2>Solicitudes pendientes</h2>
+
+          <p>
+            Revisa las fechas solicitadas por los trabajadores.
+          </p>
+        </div>
+
+        <div class="admin-leave-header-actions">
+          <span class="pending-leave-count">
+            {{ pendingLeaveRequests().length }}
+            pendientes
+          </span>
+
+          <button type="button" class="refresh-leave-button" (click)="loadPendingLeaveRequests()"
+            [disabled]="loadingPendingLeaveRequests()">
+            @if (loadingPendingLeaveRequests()) {
+            Actualizando...
+            } @else {
+            Actualizar
+            }
+          </button>
+        </div>
+      </div>
+
+      @if (loadingPendingLeaveRequests()) {
+      <div class="leave-empty-state">
+        Cargando solicitudes pendientes...
+      </div>
+      } @else if (pendingLeaveRequests().length === 0) {
+      <div class="leave-empty-state">
+        No hay solicitudes de ausencia pendientes.
+      </div>
+      } @else {
+      <div class="admin-leave-list">
+        @for (
+        request of pendingLeaveRequests();
+        track request.id
+        ) {
+        <article class="admin-leave-item">
+          <div class="admin-leave-item-header">
+            <div>
+              <strong>
+                {{ request.employeeFirstName }}
+                {{ request.employeeLastName }}
+              </strong>
+
+              <span>
+                {{ getLeaveTypeLabel(request.type) }}
+              </span>
+
+              <small>
+                Solicitada el
+                {{ request.createdAt | date:'dd/MM/yyyy HH:mm' }}
+              </small>
+            </div>
+
+            <span class="leave-status pending">
+              Pendiente
+            </span>
+          </div>
+
+          <div class="admin-leave-period">
+            <div>
+              <span>Fecha inicial</span>
+              <strong>
+                {{ request.startDate | date:'dd/MM/yyyy' }}
+              </strong>
+            </div>
+
+            <div>
+              <span>Fecha final</span>
+              <strong>
+                {{ request.endDate | date:'dd/MM/yyyy' }}
+              </strong>
+            </div>
+
+            <div>
+              <span>Duración</span>
+              <strong>
+                {{ request.totalDays }}
+                {{
+                request.totalDays === 1
+                ? 'día'
+                : 'días'
+                }}
+              </strong>
+            </div>
+          </div>
+
+          <div class="leave-reason">
+            <span>Motivo del trabajador</span>
+            <p>{{ request.reason }}</p>
+          </div>
+
+          <div class="admin-leave-review-field">
+            <label [for]="'leaveReview-' + request.id">
+              Comentario de administración
+            </label>
+
+            <textarea [id]="'leaveReview-' + request.id" rows="3" maxlength="500"
+              placeholder="Obligatorio para rechazar; opcional para aprobar" [value]="
+                leaveReviewComments()[request.id] || ''
+              " (input)="
+                changeLeaveReviewComment(
+                  request.id,
+                  $event
+                )
+              "></textarea>
+          </div>
+
+          <div class="admin-leave-actions">
+            <button type="button" class="reject-leave-button" (click)="rejectLeaveRequest(request.id)" [disabled]="
+                reviewingLeaveRequestId() !== null
+              ">
+              @if (
+              reviewingLeaveRequestId() === request.id
+              ) {
+              Procesando...
+              } @else {
+              Rechazar
+              }
+            </button>
+
+            <button type="button" class="approve-leave-button" (click)="approveLeaveRequest(request.id)" [disabled]="
+                reviewingLeaveRequestId() !== null
+              ">
+              @if (
+              reviewingLeaveRequestId() === request.id
+              ) {
+              Procesando...
+              } @else {
+              Aprobar ausencia
+              }
+            </button>
+          </div>
+        </article>
+        }
+      </div>
+      }
+    </section>
+    <section class="approved-leave-calendar">
+      <div class="approved-leave-calendar-header">
+        <div>
+          <p class="section-eyebrow">
+            Planificación
+          </p>
+
+          <h2>Ausencias aprobadas</h2>
+
+          <p>
+            Consulta las vacaciones y permisos de la plantilla.
+          </p>
+        </div>
+
+        <div class="leave-calendar-controls">
+          <label for="leaveCalendarMonth">
+            Mes
+          </label>
+
+          <input id="leaveCalendarMonth" type="month" [value]="leaveCalendarMonth()"
+            (change)="changeLeaveCalendarMonth($event)" />
+        </div>
+      </div>
+
+      <div class="leave-calendar-weekdays">
+        <span>Lun</span>
+        <span>Mar</span>
+        <span>Mié</span>
+        <span>Jue</span>
+        <span>Vie</span>
+        <span>Sáb</span>
+        <span>Dom</span>
+      </div>
+
+      <div class="leave-calendar-grid">
+        @for (
+        day of leaveCalendarDays();
+        track day.date
+        ) {
+        <article class="leave-calendar-day" [class.outside-month]="!day.currentMonth"
+          [class.has-leave]="day.requests.length > 0">
+          <span class="leave-calendar-day-number">
+            {{ day.dayNumber }}
+          </span>
+
+          <div class="leave-calendar-day-requests">
+            @for (
+            request of day.requests;
+            track request.id
+            ) {
+            <div class="leave-calendar-event" [class.vacation]="request.type === 'VACATION'" [class.medical]="
+              request.type === 'MEDICAL_LEAVE'
+            " [class.personal]="
+              request.type === 'PERSONAL_LEAVE'
+            " [class.other]="request.type === 'OTHER'" [title]="
+              request.employeeFirstName +
+              ' ' +
+              request.employeeLastName +
+              ' - ' +
+              getLeaveTypeLabel(request.type)
+            ">
+              <strong>
+                {{ request.employeeFirstName }}
+                {{ request.employeeLastName }}
+              </strong>
+
+              <span>
+                {{ getLeaveTypeLabel(request.type) }}
+              </span>
+            </div>
+            }
+          </div>
+        </article>
+        }
+      </div>
+
+      <div class="leave-calendar-legend">
+        <span>
+          <i class="vacation"></i>
+          Vacaciones
+        </span>
+
+        <span>
+          <i class="medical"></i>
+          Permiso médico
+        </span>
+
+        <span>
+          <i class="personal"></i>
+          Permiso personal
+        </span>
+
+        <span>
+          <i class="other"></i>
+          Otra ausencia
+        </span>
+      </div>
+
+      @if (loadingApprovedLeaveRequests()) {
+      <div class="leave-empty-state">
+        Cargando ausencias aprobadas...
+      </div>
+      } @else if (approvedLeaveRequests().length === 0) {
+      <div class="leave-empty-state">
+        No hay ausencias aprobadas para este mes.
+      </div>
+      } @else {
+      <div class="approved-leave-list">
+        @for (
+        request of approvedLeaveRequests();
+        track request.id
+        ) {
+        <article class="approved-leave-item">
+          <div class="approved-leave-employee">
+            <span class="approved-leave-avatar">
+              {{ request.employeeFirstName.charAt(0) }}
+              {{ request.employeeLastName.charAt(0) }}
+            </span>
+
+            <div>
+              <strong>
+                {{ request.employeeFirstName }}
+                {{ request.employeeLastName }}
+              </strong>
+
+              <span>
+                {{ getLeaveTypeLabel(request.type) }}
+              </span>
+            </div>
+          </div>
+
+          <div class="approved-leave-dates">
+            <span>
+              Del
+              <strong>
+                {{ request.startDate | date:'dd/MM/yyyy' }}
+              </strong>
+            </span>
+
+            <span>
+              al
+              <strong>
+                {{ request.endDate | date:'dd/MM/yyyy' }}
+              </strong>
+            </span>
+          </div>
+
+          <div class="approved-leave-duration">
+            <strong>
+              {{ request.totalDays }}
+            </strong>
+
+            <span>
+              {{
+              request.totalDays === 1
+              ? 'día'
+              : 'días'
+              }}
+            </span>
+          </div>
+
+          <span class="leave-status approved">
+            Aprobada
+          </span>
+        </article>
+        }
+      </div>
+      }
+    </section>
+    <section class="company-holidays-card">
+      <div class="company-holidays-header">
+        <div>
+          <p class="section-eyebrow">
+            Calendario laboral
+          </p>
+
+          <h2>Gestión de festivos</h2>
+
+          <p>
+            Consulta e importa los festivos nacionales,
+            autonómicos y locales de la empresa.
+          </p>
+        </div>
+
+        <div class="holiday-year-control">
+          <label for="holidayYear">
+            Año
+          </label>
+
+          <input id="holidayYear" type="number" min="2000" max="2100" [value]="holidayYear()"
+            (change)="changeHolidayYear($event)" />
+        </div>
+      </div>
+
+      <form class="work-center-form" (submit)="$event.preventDefault(); createWorkCenter()">
+        <div class="work-center-form-header">
+          <div>
+            <h3>Centros de trabajo</h3>
+
+            <p>
+              Crea una sede para asignarle trabajadores
+              y su calendario laboral correspondiente.
+            </p>
+          </div>
+
+          <span>
+            {{ workCenters().length }}
+            {{
+            workCenters().length === 1
+            ? 'centro'
+            : 'centros'
+            }}
+          </span>
+        </div>
+
+        <div class="work-center-form-grid">
+          <div class="holiday-field">
+            <label for="workCenterName">
+              Nombre del centro
+            </label>
+
+            <input id="workCenterName" type="text" maxlength="150" placeholder="Sede de Coristanco"
+              [value]="workCenterName()" (input)="workCenterName.set($any($event.target).value)" />
+          </div>
+
+          <div class="holiday-field">
+            <label for="workCenterAddress">
+              Dirección
+            </label>
+
+            <input id="workCenterAddress" type="text" maxlength="250" placeholder="Dirección del centro"
+              [value]="workCenterAddress()" (input)="workCenterAddress.set($any($event.target).value)" />
+          </div>
+
+          <div class="holiday-field">
+            <label for="workCenterMunicipality">
+              Municipio
+            </label>
+
+            <input id="workCenterMunicipality" type="text" maxlength="120" placeholder="Coristanco"
+              [value]="workCenterMunicipalityName()"
+              (input)="workCenterMunicipalityName.set($any($event.target).value)" />
+          </div>
+
+          <div class="holiday-field">
+            <label for="workCenterProvince">
+              Provincia
+            </label>
+
+            <input id="workCenterProvince" type="text" maxlength="120" placeholder="A Coruña"
+              [value]="workCenterProvinceName()" (input)="workCenterProvinceName.set($any($event.target).value)" />
+          </div>
+
+          <div class="holiday-field">
+            <label for="workCenterMunicipalityCode">
+              Código INE
+            </label>
+
+            <input id="workCenterMunicipalityCode" type="text" maxlength="5" placeholder="15029"
+              [value]="workCenterMunicipalityCode()"
+              (input)="workCenterMunicipalityCode.set($any($event.target).value)" />
+          </div>
+
+          <div class="holiday-field">
+            <label for="workCenterRegionCode">
+              Código autonómico
+            </label>
+
+            <input id="workCenterRegionCode" type="text" maxlength="5" placeholder="ES-GA"
+              [value]="workCenterRegionCode()" (input)="workCenterRegionCode.set($any($event.target).value)" />
+          </div>
+
+          <div class="holiday-field">
+            <label for="workCenterRegionName">
+              Comunidad autónoma
+            </label>
+
+            <input id="workCenterRegionName" type="text" maxlength="120" placeholder="Galicia"
+              [value]="workCenterRegionName()" (input)="workCenterRegionName.set($any($event.target).value)" />
+          </div>
+        </div>
+
+        <button type="submit" class="create-work-center-button" [disabled]="savingWorkCenter()">
+          @if (savingWorkCenter()) {
+          Creando centro...
+          } @else {
+          Crear centro de trabajo
+          }
+        </button>
+      </form>
+
+      <div class="holiday-import-panel">
+        <div class="holiday-import-copy">
+          <h3>Importación automática</h3>
+
+          <p>
+            Introduce el código INE del municipio y el código
+            de la comunidad autónoma para consultar el
+            calendario oficial.
+          </p>
+        </div>
+
+        <div class="holiday-import-fields">
+          <div class="holiday-field">
+            <label for="holidayWorkCenter">
+              Centro de trabajo
+            </label>
+
+            <select id="holidayWorkCenter" [value]="selectedHolidayWorkCenterId() ?? ''"
+              [disabled]="loadingWorkCenters()" (change)="changeHolidayWorkCenter($event)">
+              <option value="">
+                Selecciona un centro
+              </option>
+
+              @for (
+              center of workCenters();
+              track center.id
+              ) {
+              @if (center.active) {
+              <option [value]="center.id">
+                {{ center.name }}
+                ·
+                {{ center.municipalityName }}
+              </option>
+              }
+              }
+            </select>
+
+            @if (workCenters().length === 0) {
+            <small>
+              Primero debes crear un centro.
+            </small>
+            }
+          </div>
+          <div class="holiday-field">
+            <label for="holidayMunicipalityCode">
+              Código INE
+            </label>
+
+            <input id="holidayMunicipalityCode" type="text" maxlength="5" placeholder="15029"
+              [value]="holidayMunicipalityCode()" (input)="changeHolidayMunicipalityCode($event)" />
+
+            <small>
+              Coristanco: 15029
+            </small>
+          </div>
+
+          <div class="holiday-field">
+            <label for="holidayRegionCode">
+              Comunidad autónoma
+            </label>
+
+            <input id="holidayRegionCode" type="text" maxlength="5" placeholder="ES-GA" [value]="holidayRegionCode()"
+              (input)="changeHolidayRegionCode($event)" />
+
+            <small>
+              Galicia: ES-GA
+            </small>
+          </div>
+        </div>
+
+        <div class="holiday-import-actions">
+          <button type="button" class="holiday-preview-button" [disabled]="previewingHolidays() || importingHolidays()"
+            (click)="previewCompanyHolidays()">
+            @if (previewingHolidays()) {
+            Consultando...
+            } @else {
+            Vista previa
+            }
+          </button>
+
+          <button type="button" class="holiday-import-button" [disabled]="importingHolidays() || previewingHolidays()"
+            (click)="importCompanyHolidays()">
+            @if (importingHolidays()) {
+            Importando...
+            } @else {
+            Importar festivos
+            }
+          </button>
+        </div>
+      </div>
+
+      @if (holidayImportPreview(); as preview) {
+      <div class="holiday-preview">
+        <div class="holiday-preview-header">
+          <div>
+            <span>Vista previa</span>
+
+            <strong>
+              {{ preview.municipalityName }}
+              ·
+              {{ preview.regionName }}
+            </strong>
+          </div>
+
+          <div class="holiday-preview-summary">
+            <span>
+              {{ preview.totalReceived }} recibidos
+            </span>
+
+            <span class="new">
+              {{ preview.newHolidays }} nuevos
+            </span>
+
+            <span class="existing">
+              {{ preview.existingHolidays }} existentes
+            </span>
+          </div>
+        </div>
+
+        <div class="holiday-preview-list">
+          @for (
+          holiday of preview.holidays;
+          track holiday.holidayDate + holiday.name
+          ) {
+          <article class="holiday-preview-item" [class.already-exists]="holiday.alreadyExists">
+            <time>
+              {{ holiday.holidayDate | date:'dd/MM/yyyy' }}
+            </time>
+
+            <div>
+              <strong>{{ holiday.name }}</strong>
+              <span>{{ holiday.level }}</span>
+            </div>
+
+            <span class="holiday-preview-state">
+              {{
+              holiday.alreadyExists
+              ? 'Ya existe'
+              : 'Nuevo'
+              }}
+            </span>
+          </article>
+          }
+        </div>
+
+        <small class="holiday-attribution">
+          {{ preview.attribution }}
+        </small>
+      </div>
+      }
+
+      <div class="company-holiday-list-header">
+        <div>
+          <h3>Festivos de {{ holidayYear() }}</h3>
+
+          <p>
+            Calendario actualmente guardado para la empresa.
+          </p>
+        </div>
+
+        <button type="button" class="refresh-holidays-button" [disabled]="loadingCompanyHolidays()"
+          (click)="loadCompanyHolidays()">
+          Actualizar
+        </button>
+      </div>
+
+      @if (loadingCompanyHolidays()) {
+      <div class="holiday-empty-state">
+        Cargando festivos...
+      </div>
+      } @else if (visibleCompanyHolidays().length === 0) {
+      <div class="holiday-empty-state">
+        No hay festivos guardados para este año.
+      </div>
+      } @else {
+      <div class="company-holiday-list">
+        @for (
+        holiday of visibleCompanyHolidays();
+        track holiday.id
+        ) {
+        <article class="company-holiday-item">
+          <time class="company-holiday-date">
+            <strong>
+              {{ holiday.holidayDate | date:'dd' }}
+            </strong>
+
+            <span>
+              {{ holiday.holidayDate | date:'MMM' }}
+            </span>
+          </time>
+
+          <div class="company-holiday-details">
+            <strong>{{ holiday.name }}</strong>
+
+            <span>
+              @switch (holiday.type) {
+              @case ('NATIONAL') {
+              Nacional
+              }
+              @case ('REGIONAL') {
+              Autonómico
+              }
+              @case ('LOCAL') {
+              Local
+              }
+              @case ('COMPANY') {
+              Empresa
+              }
+              }
+            </span>
+
+            @if (holiday.description) {
+            <p>{{ holiday.description }}</p>
+            }
+          </div>
+
+          <div class="company-holiday-origin">
+            <span [class.imported]="holiday.source === 'IMPORTED'" [class.manual]="holiday.source === 'MANUAL'">
+              {{
+              holiday.source === 'IMPORTED'
+              ? 'Importado'
+              : 'Manual'
+              }}
+            </span>
+
+            @if (holiday.manuallyModified) {
+            <small>Modificado manualmente</small>
+            }
+          </div>
+        </article>
+        }
+      </div>
+      }
+    </section>
+    }
+    }
+  </main>
+</div>

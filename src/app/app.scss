@@ -1,0 +1,29 @@
+.demo-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid #facc15;
+  background: #fef9c3;
+  color: #713f12;
+  font-size: 0.88rem;
+  text-align: center;
+  box-shadow: 0 3px 12px rgb(113 63 18 / 10%);
+
+  strong {
+    font-weight: 900;
+  }
+}
+
+@media (max-width: 600px) {
+  .demo-banner {
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.8rem;
+  }
+}

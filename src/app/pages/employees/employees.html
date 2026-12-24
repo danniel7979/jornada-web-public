@@ -1,0 +1,2060 @@
+<main class="employees-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Administración</p>
+      <h1>Gestión de trabajadores</h1>
+      <p>Crea cuentas y consulta los trabajadores de tu empresa.</p>
+    </div>
+
+    <a routerLink="/dashboard" class="back-button">
+      Volver al panel
+    </a>
+  </header>
+
+  @if (successMessage()) {
+  <div class="message success">
+    {{ successMessage() }}
+  </div>
+  }
+
+  @if (errorMessage()) {
+  <div class="message error">
+    {{ errorMessage() }}
+  </div>
+  }
+
+  <section class="content-grid">
+    <article class="card">
+      <div class="card-header">
+        <h2>Nuevo trabajador</h2>
+        <p>La contraseña debe tener al menos 8 caracteres.</p>
+      </div>
+
+      <form [formGroup]="employeeForm" (ngSubmit)="submit()" novalidate>
+        <div class="field-row">
+          <div class="field">
+            <label for="firstName">Nombre</label>
+
+            <input id="firstName" type="text" formControlName="firstName" autocomplete="given-name"
+              placeholder="Nombre" />
+
+            @if (
+            employeeForm.controls.firstName.touched &&
+            employeeForm.controls.firstName.invalid
+            ) {
+            <small>Introduce el nombre del trabajador.</small>
+            }
+          </div>
+
+          <div class="field">
+            <label for="lastName">Apellidos</label>
+
+            <input id="lastName" type="text" formControlName="lastName" autocomplete="family-name"
+              placeholder="Apellidos" />
+
+            @if (
+            employeeForm.controls.lastName.touched &&
+            employeeForm.controls.lastName.invalid
+            ) {
+            <small>Introduce los apellidos del trabajador.</small>
+            }
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="email">Correo electrónico</label>
+
+          <input id="email" type="email" formControlName="email" autocomplete="email"
+            placeholder="trabajador@empresa.es" />
+
+          @if (
+          employeeForm.controls.email.touched &&
+          employeeForm.controls.email.invalid
+          ) {
+          <small>Introduce un correo electrónico válido.</small>
+          }
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="password">Contraseña</label>
+
+            <input id="password" type="password" formControlName="password" autocomplete="new-password"
+              placeholder="Mínimo 8 caracteres" />
+
+            @if (
+            employeeForm.controls.password.touched &&
+            employeeForm.controls.password.invalid
+            ) {
+            <small>Debe tener al menos 8 caracteres.</small>
+            }
+          </div>
+
+          <div class="field">
+            <label for="confirmPassword">Repetir contraseña</label>
+
+            <input id="confirmPassword" type="password" formControlName="confirmPassword" autocomplete="new-password"
+              placeholder="Repite la contraseña" />
+
+            @if (
+            employeeForm.controls.confirmPassword.touched &&
+            employeeForm.controls.confirmPassword.invalid
+            ) {
+            <small>Repite la contraseña.</small>
+            }
+          </div>
+        </div>
+
+        <button type="submit" class="primary-button" [disabled]="submitting()">
+          @if (submitting()) {
+          Creando trabajador...
+          } @else {
+          Crear trabajador
+          }
+        </button>
+      </form>
+    </article>
+
+    <article class="card employee-list-card">
+      <div class="card-header list-header">
+        <div>
+          <h2>Trabajadores</h2>
+          <p>{{ employees().length }} trabajadores registrados</p>
+        </div>
+
+        <button type="button" class="refresh-button" (click)="loadEmployees()" [disabled]="loading()">
+          Actualizar
+        </button>
+      </div>
+
+      @if (loading()) {
+      <div class="empty-state">
+        Cargando trabajadores...
+      </div>
+      } @else if (employees().length === 0) {
+      <div class="empty-state">
+        Todavía no hay trabajadores registrados.
+      </div>
+      } @else {
+      <div class="employee-list">
+        @for (employee of employees(); track employee.id) {
+        <div class="employee-item">
+          <div class="avatar">
+            {{ employee.firstName.charAt(0) }}
+            {{ employee.lastName.charAt(0) }}
+          </div>
+
+          <div class="employee-info">
+            <strong>
+              {{ employee.firstName }} {{ employee.lastName }}
+            </strong>
+
+            <span>{{ employee.email }}</span>
+
+            <small>
+              Registrado el
+              {{ employee.createdAt | date:'dd/MM/yyyy' }}
+            </small>
+          </div>
+
+          <div class="employee-work-center">
+            <label [for]="'workCenter-' + employee.id">
+              Centro de trabajo
+            </label>
+
+            <select [id]="'workCenter-' + employee.id" [value]="employee.workCenterId ?? ''" [disabled]="
+      loadingWorkCenters() ||
+      updatingWorkCenterEmployeeId() === employee.id
+    " (change)="changeEmployeeWorkCenter(employee, $event)">
+              <option value="" disabled [selected]="employee.workCenterId == null">
+                Sin centro asignado
+              </option>
+
+              @for (center of workCenters(); track center.id) {
+              <option [value]="center.id" [selected]="center.id === employee.workCenterId">
+                {{ center.name }} — {{ center.municipalityName }}
+              </option>
+              }
+            </select>
+
+            @if (updatingWorkCenterEmployeeId() === employee.id) {
+            <small>Asignando centro...</small>
+            } @else if (employee.workCenterName) {
+            <small>
+              Centro actual: {{ employee.workCenterName }}
+            </small>
+            } @else {
+            <small class="center-warning">
+              Debes asignar un centro para aplicar sus festivos.
+            </small>
+            }
+          </div>
+
+          <div class="employee-actions">
+            <span class="status" [class.disabled]="!employee.enabled">
+              {{ employee.enabled ? 'Activo' : 'Inactivo' }}
+            </span>
+
+            <button type="button" class="history-button" [disabled]="loadingHistory()"
+              (click)="viewEmployeeHistory(employee)">
+              Ver jornadas
+            </button>
+
+            <button type="button" class="status-button" [class.activate]="!employee.enabled"
+              [disabled]="updatingEmployeeId() !== null" (click)="toggleEmployeeStatus(employee)">
+              @if (updatingEmployeeId() === employee.id) {
+              Guardando...
+              } @else {
+              {{ employee.enabled ? 'Desactivar' : 'Activar' }}
+              }
+            </button>
+          </div>
+        </div>
+        }
+      </div>
+      }
+    </article>
+  </section>
+  @if (selectedEmployee(); as employee) {
+  <section class="history-card">
+    <div class="history-header">
+      <div>
+        <p class="eyebrow">Informe de jornadas</p>
+
+        <h2>
+          {{ employee.firstName }} {{ employee.lastName }}
+        </h2>
+
+        <p>{{ employee.email }}</p>
+      </div>
+
+      <div class="history-header-actions">
+        <button type="button" class="open-manual-session-button" (click)="openManualWorkSessionForm()">
+          Añadir jornada olvidada
+        </button>
+
+        <button type="button" class="close-history-button" (click)="closeEmployeeHistory()">
+          Cerrar informe
+        </button>
+      </div>
+    </div>
+    <section class="monthly-report-panel">
+      <div>
+        <p class="eyebrow">Exportación mensual</p>
+        <h3>Descargar registro de jornadas</h3>
+        <p>
+          Genera un archivo CSV compatible con Excel
+          para el mes seleccionado.
+        </p>
+      </div>
+
+      <form class="monthly-report-form" [formGroup]="monthlyReportForm" (ngSubmit)="downloadMonthlyReport()">
+        <div class="monthly-report-field">
+          <label for="monthlyReportMonth">Mes</label>
+
+          <input id="monthlyReportMonth" type="month" formControlName="month" />
+        </div>
+
+        <button type="submit" class="download-report-button" [disabled]="downloadingMonthlyReport()">
+          @if (downloadingMonthlyReport()) {
+          Preparando archivo...
+          } @else {
+          Descargar CSV
+          }
+        </button>
+        <button type="button" class="download-pdf-button" [disabled]="downloadingMonthlyPdf()"
+          (click)="downloadMonthlyPdf()">
+          @if (downloadingMonthlyPdf()) {
+          Preparando PDF...
+          } @else {
+          Descargar PDF
+          }
+        </button>
+      </form>
+    </section>
+    @if (showManualWorkSessionForm()) {
+    <section class="manual-session-panel">
+      <div class="manual-session-header">
+        <div>
+          <p class="eyebrow">Registro administrativo</p>
+          <h3>Añadir jornada olvidada</h3>
+          <p>
+            Registra una jornada que el trabajador no pudo fichar.
+            La operación quedará guardada en la auditoría.
+          </p>
+        </div>
+
+        <button type="button" class="close-manual-session-button" (click)="closeManualWorkSessionForm()">
+          Cerrar
+        </button>
+      </div>
+
+      <form class="manual-session-form" [formGroup]="manualWorkSessionForm" (ngSubmit)="submitManualWorkSession()">
+        <div class="manual-session-field">
+          <label for="manualStartedAt">Entrada</label>
+
+          <input id="manualStartedAt" type="datetime-local" formControlName="startedAt" />
+
+          @if (
+          manualWorkSessionForm.controls.startedAt.touched &&
+          manualWorkSessionForm.controls.startedAt.invalid
+          ) {
+          <small>Debes indicar la entrada.</small>
+          }
+        </div>
+
+        <div class="manual-session-field">
+          <label for="manualEndedAt">Salida</label>
+
+          <input id="manualEndedAt" type="datetime-local" formControlName="endedAt" />
+
+          @if (
+          manualWorkSessionForm.controls.endedAt.touched &&
+          manualWorkSessionForm.controls.endedAt.invalid
+          ) {
+          <small>Debes indicar la salida.</small>
+          }
+        </div>
+
+        <div class="manual-breaks-section" formArrayName="breaks">
+          <div class="manual-breaks-header">
+            <div>
+              <h4>Pausas</h4>
+              <p>
+                Añade cada pausa con su hora de inicio y final.
+              </p>
+            </div>
+
+            <button type="button" class="add-break-button" (click)="addManualBreak()">
+              Añadir pausa
+            </button>
+          </div>
+
+          @if (manualBreaks.length === 0) {
+          <p class="no-breaks-message">
+            Esta jornada no tiene pausas.
+          </p>
+          }
+
+          <div class="manual-break-list">
+            @for (
+            breakForm of manualBreaks.controls;
+            track breakForm;
+            let index = $index
+            ) {
+            <div class="manual-break-row" [formGroupName]="index">
+              <div class="manual-session-field">
+                <label [for]="'breakStartedAt-' + index">
+                  Inicio de la pausa
+                </label>
+
+                <input [id]="'breakStartedAt-' + index" type="datetime-local" formControlName="startedAt" />
+              </div>
+
+              <div class="manual-session-field">
+                <label [for]="'breakEndedAt-' + index">
+                  Final de la pausa
+                </label>
+
+                <input [id]="'breakEndedAt-' + index" type="datetime-local" formControlName="endedAt" />
+              </div>
+
+              <button type="button" class="remove-break-button" (click)="removeManualBreak(index)">
+                Eliminar
+              </button>
+            </div>
+            }
+          </div>
+        </div>
+
+        <div class="manual-session-field manual-reason-field">
+          <label for="manualReason">
+            Motivo del registro manual
+          </label>
+
+          <textarea id="manualReason" rows="3" maxlength="500" formControlName="reason"
+            placeholder="Explica por qué no se registró la jornada"></textarea>
+
+          @if (
+          manualWorkSessionForm.controls.reason.touched &&
+          manualWorkSessionForm.controls.reason.invalid
+          ) {
+          <small>
+            El motivo debe tener entre 5 y 500 caracteres.
+          </small>
+          }
+        </div>
+
+        <button type="submit" class="save-manual-session-button" [disabled]="submittingManualWorkSession()">
+          @if (submittingManualWorkSession()) {
+          Registrando jornada...
+          } @else {
+          Registrar jornada
+          }
+        </button>
+      </form>
+    </section>
+    }
+    <div class="contract-section">
+      <div class="contract-form-container">
+        <div class="contract-title">
+          <h3>Jornada semanal contratada</h3>
+          <p>
+            El nuevo contrato comenzará en la fecha indicada.
+          </p>
+        </div>
+
+        <form class="contract-form" [formGroup]="contractForm" (ngSubmit)="assignContract()">
+          <div class="contract-field">
+            <label for="weeklyHours">Horas semanales</label>
+
+            <input id="weeklyHours" type="number" min="1" max="168" step="0.5" formControlName="weeklyHours" />
+          </div>
+
+          <div class="contract-field">
+            <label for="employmentType">
+              Tipo de jornada
+            </label>
+
+            <select id="employmentType" formControlName="employmentType">
+              <option value="FULL_TIME">
+                Jornada completa
+              </option>
+
+              <option value="PART_TIME">
+                Jornada parcial
+              </option>
+            </select>
+          </div>
+
+          <div class="contract-field">
+            <label for="validFrom">Fecha de inicio</label>
+
+            <input id="validFrom" type="date" formControlName="validFrom" />
+          </div>
+
+          <button type="submit" class="assign-contract-button" [disabled]="submittingContract()">
+            @if (submittingContract()) {
+            Guardando...
+            } @else {
+            Asignar jornada
+            }
+          </button>
+        </form>
+        @if (getCurrentContract(); as currentContract) {
+        <div class="end-contract-section">
+          <div>
+            <strong>Contrato vigente</strong>
+
+            <span>
+              {{ currentContract.weeklyHours }} desde
+              {{ currentContract.validFrom | date:'dd/MM/yyyy' }}
+            </span>
+          </div>
+
+          <form class="end-contract-form" [formGroup]="endContractForm" (ngSubmit)="endCurrentContract()">
+            <div class="contract-field">
+              <label for="validUntil">
+                Fecha de finalización
+              </label>
+
+              <input id="validUntil" type="date" formControlName="validUntil" [min]="currentContract.validFrom" />
+            </div>
+
+            <button type="submit" class="end-contract-button" [disabled]="endingContract()">
+              @if (endingContract()) {
+              Finalizando...
+              } @else {
+              Finalizar contrato
+              }
+            </button>
+          </form>
+        </div>
+        }
+      </div>
+
+      <div class="contract-history">
+        <h3>Historial contractual</h3>
+
+        @if (loadingContracts()) {
+        <p class="contract-empty">
+          Cargando contratos...
+        </p>
+        } @else if (employeeContracts().length === 0) {
+        <p class="contract-empty">
+          Este trabajador todavía no tiene una jornada asignada.
+        </p>
+        } @else {
+        <div class="contract-list">
+          @for (
+          contract of employeeContracts();
+          track contract.id
+          ) {
+          <div class="contract-item">
+            <strong>
+              {{ contract.weeklyHours }} horas semanales
+            </strong>
+
+            <span class="contract-type">
+              {{
+              contract.employmentType === 'FULL_TIME'
+              ? 'Jornada completa'
+              : 'Jornada parcial'
+              }}
+            </span>
+
+            <span>
+              Desde
+              {{ contract.validFrom | date:'dd/MM/yyyy' }}
+            </span>
+
+            @if (contract.validUntil) {
+            <span>
+              hasta
+              {{ contract.validUntil | date:'dd/MM/yyyy' }}
+            </span>
+            } @else {
+            <span class="current-contract">
+              Contrato vigente
+            </span>
+            }
+          </div>
+          }
+        </div>
+        }
+      </div>
+
+    </div>
+
+    <section class="work-schedule-section">
+      <div class="work-schedule-header">
+        <div>
+          <p class="section-eyebrow">
+            Horario estructural
+          </p>
+
+          <h3>Planificación avanzada</h3>
+
+          <p>
+            Configura un horario por contrato, mes,
+            semana o día concreto.
+          </p>
+        </div>
+
+        <span class="work-schedule-priority">
+          Día → Semana → Mes → Contrato
+        </span>
+      </div>
+
+      <form class="work-schedule-form" [formGroup]="workScheduleForm" (ngSubmit)="createWorkSchedulePlan()">
+        <div class="work-schedule-main-fields">
+          <div class="work-schedule-field">
+            <label for="scheduleScope">
+              Tipo de planificación
+            </label>
+
+            <select id="scheduleScope" formControlName="scope" (change)="changeScheduleScope($event)">
+              <option value="CONTRACT">
+                Durante el contrato
+              </option>
+
+              <option value="MONTH">
+                Mes completo
+              </option>
+
+              <option value="WEEK">
+                Semana completa
+              </option>
+
+              <option value="DAY">
+                Día concreto
+              </option>
+            </select>
+          </div>
+
+          @if (
+          workScheduleForm.controls.scope.value ===
+          'CONTRACT'
+          ) {
+          <div class="work-schedule-field">
+            <label for="scheduleContract">
+              Contrato
+            </label>
+
+            <select id="scheduleContract" formControlName="employmentContractId">
+              <option value="">
+                Selecciona un contrato
+              </option>
+
+              @for (
+              contract of employeeContracts();
+              track contract.id
+              ) {
+              <option [value]="contract.id">
+                {{ contract.weeklyHours }} horas ·
+                {{ contract.validFrom | date:'dd/MM/yyyy' }}
+                @if (contract.validUntil) {
+                – {{ contract.validUntil | date:'dd/MM/yyyy' }}
+                } @else {
+                · Vigente
+                }
+              </option>
+              }
+            </select>
+          </div>
+          }
+
+          <div class="work-schedule-field">
+            <label for="scheduleValidFrom">
+              @switch (
+              workScheduleForm.controls.scope.value
+              ) {
+              @case ('MONTH') {
+              Mes de referencia
+              }
+
+              @case ('WEEK') {
+              Fecha de la semana
+              }
+
+              @case ('DAY') {
+              Día concreto
+              }
+
+              @default {
+              Fecha inicial
+              }
+              }
+            </label>
+
+            <input id="scheduleValidFrom" type="date" formControlName="validFrom"
+              (change)="changeScheduleValidFrom($event)" />
+          </div>
+
+          @if (
+          workScheduleForm.controls.scope.value ===
+          'CONTRACT'
+          ) {
+          <div class="work-schedule-field">
+            <label for="scheduleValidUntil">
+              Fecha final opcional
+            </label>
+
+            <input id="scheduleValidUntil" type="date" formControlName="validUntil" />
+
+            <small>
+              Déjala vacía si el contrato sigue vigente.
+            </small>
+          </div>
+          }
+        </div>
+
+        <div class="work-schedule-days" formArrayName="days">
+          @for (
+          day of scheduleDayDefinitions;
+          track day.value;
+          let index = $index
+          ) {
+          @if (isScheduleDayVisible(day.value)) {
+          <article class="work-schedule-day" [formGroupName]="index" [class.day-off]="
+              !workScheduleDayControls[index]
+                .controls.workingDay.value
+            ">
+            <div class="work-schedule-day-header">
+              <div>
+                <span>Día</span>
+                <h4>{{ day.label }}</h4>
+              </div>
+
+              <label class="working-day-toggle">
+                <input type="checkbox" formControlName="workingDay" />
+
+                <span>
+                  {{
+                  workScheduleDayControls[index]
+                  .controls.workingDay.value
+                  ? 'Laborable'
+                  : 'Libre'
+                  }}
+                </span>
+              </label>
+            </div>
+
+            @if (
+            workScheduleDayControls[index]
+            .controls.workingDay.value
+            ) {
+            <div class="work-schedule-time-grid">
+              <div class="work-schedule-field">
+                <label [for]="'scheduleStart-' + index">
+                  Entrada
+                </label>
+
+                <input [id]="'scheduleStart-' + index" type="time" formControlName="startTime" />
+              </div>
+
+              <div class="work-schedule-field">
+                <label [for]="'scheduleEnd-' + index">
+                  Salida
+                </label>
+
+                <input [id]="'scheduleEnd-' + index" type="time" formControlName="endTime" />
+              </div>
+            </div>
+
+            <label class="next-day-toggle">
+              <input type="checkbox" formControlName="endsNextDay" />
+
+              <span>
+                La salida es al día siguiente
+              </span>
+            </label>
+
+            <div class="work-schedule-field">
+              <label [for]="'scheduleNotes-' + index">
+                Observaciones
+              </label>
+
+              <input [id]="'scheduleNotes-' + index" type="text" maxlength="500" formControlName="notes"
+                placeholder="Opcional" />
+            </div>
+
+            <div class="work-schedule-breaks-editor">
+              <div class="schedule-breaks-editor-header">
+                <div>
+                  <strong>Pausas programadas</strong>
+
+                  <small>
+                    Las pausas no computables se descuentan
+                    del tiempo efectivo.
+                  </small>
+                </div>
+
+                <button type="button" class="add-schedule-break-button" (click)="addWorkScheduleBreak(index)">
+                  Añadir pausa
+                </button>
+              </div>
+
+              <div class="schedule-break-list" formArrayName="breaks">
+                @if (
+                getWorkScheduleBreakControls(index).length === 0
+                ) {
+                <div class="schedule-break-empty">
+                  No hay pausas programadas para este día.
+                </div>
+                }
+
+                @for (
+                breakControl of
+                getWorkScheduleBreakControls(index);
+                track $index;
+                let breakIndex = $index
+                ) {
+                <article class="schedule-break-editor" [formGroupName]="breakIndex">
+                  <div class="schedule-break-editor-heading">
+                    <strong>
+                      Pausa {{ breakIndex + 1 }}
+                    </strong>
+
+                    <button type="button" class="remove-schedule-break-button" (click)="
+              removeWorkScheduleBreak(
+                index,
+                breakIndex
+              )
+            ">
+                      Eliminar
+                    </button>
+                  </div>
+
+                  <div class="schedule-break-fields">
+                    <div class="work-schedule-field">
+                      <label [for]="
+                'breakName-' +
+                index +
+                '-' +
+                breakIndex
+              ">
+                        Nombre
+                      </label>
+
+                      <input [id]="
+                'breakName-' +
+                index +
+                '-' +
+                breakIndex
+              " type="text" maxlength="100" formControlName="name" placeholder="Pausa para comer" />
+                    </div>
+
+                    <div class="work-schedule-field">
+                      <label [for]="
+                'breakStart-' +
+                index +
+                '-' +
+                breakIndex
+              ">
+                        Inicio
+                      </label>
+
+                      <input [id]="
+                'breakStart-' +
+                index +
+                '-' +
+                breakIndex
+              " type="time" formControlName="startTime" />
+                    </div>
+
+                    <div class="work-schedule-field">
+                      <label [for]="
+                'breakEnd-' +
+                index +
+                '-' +
+                breakIndex
+              ">
+                        Final
+                      </label>
+
+                      <input [id]="
+                'breakEnd-' +
+                index +
+                '-' +
+                breakIndex
+              " type="time" formControlName="endTime" />
+                    </div>
+                  </div>
+
+                  <label class="break-paid-toggle">
+                    <input type="checkbox" formControlName="countsAsWork" />
+
+                    <span>
+                      Esta pausa cuenta como tiempo trabajado
+                    </span>
+                  </label>
+                </article>
+                }
+              </div>
+            </div>
+            } @else {
+            <div class="work-schedule-day-off-message">
+              No se planifican horas para este día.
+            </div>
+            }
+          </article>
+          }
+          }
+        </div>
+
+        <button type="submit" class="create-work-schedule-button" [disabled]="savingWorkSchedulePlan()">
+          @if (savingWorkSchedulePlan()) {
+          Guardando planificación...
+          } @else {
+          Crear planificación
+          }
+        </button>
+      </form>
+    </section>
+
+    <section class="work-schedule-list-section">
+      <div class="work-schedule-list-header">
+        <div>
+          <p class="section-eyebrow">
+            Horarios guardados
+          </p>
+
+          <h3>Planificaciones del trabajador</h3>
+
+          <p>
+            La planificación más específica tiene prioridad
+            sobre las demás.
+          </p>
+        </div>
+
+        <button type="button" class="refresh-work-schedules-button" [disabled]="loadingWorkSchedulePlans()"
+          (click)="loadWorkSchedulePlans()">
+          @if (loadingWorkSchedulePlans()) {
+          Actualizando...
+          } @else {
+          Actualizar
+          }
+        </button>
+      </div>
+
+      @if (loadingWorkSchedulePlans()) {
+      <div class="work-schedule-empty">
+        Cargando planificaciones...
+      </div>
+      } @else if (workSchedulePlans().length === 0) {
+      <div class="work-schedule-empty">
+        Este trabajador todavía no tiene una
+        planificación avanzada.
+      </div>
+      } @else {
+      <div class="work-schedule-plan-list">
+        @for (
+        plan of workSchedulePlans();
+        track plan.id
+        ) {
+        <article class="work-schedule-plan-card" [class.inactive]="!plan.active">
+          <div class="work-schedule-plan-header">
+            <div>
+              <div class="work-schedule-plan-badges">
+                <span class="schedule-scope-badge" [class.contract]="
+                    plan.scope === 'CONTRACT'
+                  " [class.month]="
+                    plan.scope === 'MONTH'
+                  " [class.week]="
+                    plan.scope === 'WEEK'
+                  " [class.day]="
+                    plan.scope === 'DAY'
+                  ">
+                  {{ getScheduleScopeLabel(plan.scope) }}
+                </span>
+
+                <span class="schedule-active-badge" [class.inactive]="!plan.active">
+                  {{ plan.active ? 'Activa' : 'Inactiva' }}
+                </span>
+              </div>
+
+              <h4>
+                Planificación #{{ plan.id }}
+              </h4>
+
+              <p>
+                Del
+                <strong>
+                  {{ plan.validFrom | date:'dd/MM/yyyy' }}
+                </strong>
+
+                @if (plan.validUntil) {
+                al
+                <strong>
+                  {{ plan.validUntil | date:'dd/MM/yyyy' }}
+                </strong>
+                } @else {
+                sin fecha final
+                }
+              </p>
+            </div>
+
+            <div class="work-schedule-plan-total">
+              <span>Tiempo efectivo semanal</span>
+
+              <strong>
+                {{
+                formatDuration(
+                plan.weeklyEffectiveSeconds
+                )
+                }}
+              </strong>
+            </div>
+          </div>
+
+          <div class="work-schedule-plan-days">
+            @for (
+            scheduleDay of plan.days;
+            track scheduleDay.id
+            ) {
+            <div class="work-schedule-plan-day" [class.day-off]="
+                  !scheduleDay.workingDay
+                ">
+              <div class="plan-day-heading">
+                <strong>
+                  {{
+                  getScheduleDayLabel(
+                  scheduleDay.dayOfWeek
+                  )
+                  }}
+                </strong>
+
+                <span>
+                  {{
+                  scheduleDay.workingDay
+                  ? 'Laborable'
+                  : 'Libre'
+                  }}
+                </span>
+              </div>
+
+              @if (scheduleDay.workingDay) {
+              <div class="plan-day-time">
+                <span>
+                  {{ scheduleDay.startTime }}
+                  –
+                  {{ scheduleDay.endTime }}
+                </span>
+
+                @if (scheduleDay.endsNextDay) {
+                <small>
+                  Termina al día siguiente
+                </small>
+                }
+              </div>
+
+              <div class="plan-day-duration">
+                <span>Tiempo efectivo</span>
+
+                <strong>
+                  {{
+                  formatDuration(
+                  scheduleDay.effectiveSeconds
+                  )
+                  }}
+                </strong>
+              </div>
+
+              @if (
+              scheduleDay.breaks.length > 0
+              ) {
+              <div class="plan-day-breaks">
+                @for (
+                scheduleBreak of
+                scheduleDay.breaks;
+                track scheduleBreak.id
+                ) {
+                <div class="plan-day-break">
+                  <strong>
+                    {{ scheduleBreak.name }}
+                  </strong>
+
+                  <span>
+                    {{ scheduleBreak.startTime }}
+                    –
+                    {{ scheduleBreak.endTime }}
+                  </span>
+
+                  <small>
+                    {{
+                    scheduleBreak.countsAsWork
+                    ? 'Computable'
+                    : 'No computable'
+                    }}
+                  </small>
+                </div>
+                }
+              </div>
+              }
+              }
+            </div>
+            }
+          </div>
+
+          @if (plan.active) {
+          <div class="work-schedule-plan-actions">
+            <button type="button" class="deactivate-work-schedule-button" [disabled]="
+                  deactivatingWorkSchedulePlanId() !==
+                  null
+                " (click)="
+                  deactivateWorkSchedulePlan(plan.id)
+                ">
+              @if (
+              deactivatingWorkSchedulePlanId() ===
+              plan.id
+              ) {
+              Desactivando...
+              } @else {
+              Desactivar planificación
+              }
+            </button>
+          </div>
+          }
+        </article>
+        }
+      </div>
+      }
+    </section>
+
+    <section class="scheduled-shifts-section">
+      <div class="scheduled-shifts-header">
+        <div>
+          <p class="section-eyebrow">Planificación</p>
+          <h3>Turnos programados</h3>
+          <p>
+            Organiza los días y horarios previstos de
+            {{ selectedEmployee()?.firstName }}
+            {{ selectedEmployee()?.lastName }}.
+          </p>
+        </div>
+
+        <form class="scheduled-shift-month-form" [formGroup]="scheduledShiftMonthForm">
+          <label for="employeeShiftMonth">
+            Mes mostrado
+          </label>
+
+          <input id="employeeShiftMonth" type="month" formControlName="month"
+            (change)="loadEmployeeScheduledShifts()" />
+        </form>
+      </div>
+
+      <form class="scheduled-shift-form" [formGroup]="scheduledShiftForm" (ngSubmit)="createScheduledShift()">
+        <div class="scheduled-shift-field">
+          <label for="employeeShiftDate">
+            Fecha del turno
+          </label>
+
+          <input id="employeeShiftDate" type="date" formControlName="shiftDate" />
+        </div>
+
+        <div class="scheduled-shift-field">
+          <label for="employeeShiftStart">
+            Hora de entrada
+          </label>
+
+          <input id="employeeShiftStart" type="time" formControlName="startTime" />
+        </div>
+
+        <div class="scheduled-shift-field">
+          <label for="employeeShiftEnd">
+            Hora de salida
+          </label>
+
+          <input id="employeeShiftEnd" type="time" formControlName="endTime" />
+        </div>
+
+        <div class="scheduled-shift-break-toggle">
+          <label>
+            <input type="checkbox" formControlName="hasBreak" />
+
+            <span>Programar una pausa</span>
+          </label>
+
+          <small>
+            Puedes indicar si la pausa se descuenta
+            del tiempo efectivo.
+          </small>
+        </div>
+
+        @if (scheduledShiftForm.controls.hasBreak.value) {
+        <div class="scheduled-shift-break-fields">
+          <div class="scheduled-shift-field">
+            <label for="employeeShiftBreakName">
+              Nombre de la pausa
+            </label>
+
+            <input id="employeeShiftBreakName" type="text" maxlength="100" formControlName="breakName"
+              placeholder="Pausa para comer" />
+          </div>
+
+          <div class="scheduled-shift-field">
+            <label for="employeeShiftBreakStart">
+              Inicio de la pausa
+            </label>
+
+            <input id="employeeShiftBreakStart" type="time" formControlName="breakStartTime" />
+          </div>
+
+          <div class="scheduled-shift-field">
+            <label for="employeeShiftBreakEnd">
+              Final de la pausa
+            </label>
+
+            <input id="employeeShiftBreakEnd" type="time" formControlName="breakEndTime" />
+          </div>
+
+          <div class="scheduled-shift-break-paid">
+            <label>
+              <input type="checkbox" formControlName="breakCountsAsWork" />
+
+              <span>
+                La pausa cuenta como tiempo trabajado
+              </span>
+            </label>
+
+            <small>
+              Si no se marca, la pausa se descontará
+              de la duración efectiva.
+            </small>
+          </div>
+        </div>
+        }
+
+        <div class="scheduled-shift-field">
+          <label for="employeeShiftHolidayCompensation">
+            Compensación si es festivo
+          </label>
+
+          <select id="employeeShiftHolidayCompensation" formControlName="holidayCompensationType">
+            <option value="">
+              Pendiente de determinar
+            </option>
+
+            <option value="COMPENSATORY_REST">
+              Descanso compensatorio
+            </option>
+
+            <option value="ECONOMIC">
+              Compensación económica
+            </option>
+          </select>
+
+          <small>
+            Solo se aplicará si la fecha seleccionada es festiva.
+          </small>
+        </div>
+
+        <div class="scheduled-shift-field notes">
+          <label for="employeeShiftNotes">
+            Observaciones
+          </label>
+
+          <textarea id="employeeShiftNotes" rows="2" maxlength="500" formControlName="notes"
+            placeholder="Información opcional sobre el turno"></textarea>
+        </div>
+
+        @if (errorMessage()) {
+        <div class="scheduled-shift-form-error" role="alert">
+          {{ errorMessage() }}
+        </div>
+        }
+
+        <button type="submit" class="create-scheduled-shift-button" [disabled]="savingScheduledShift()">
+          @if (savingScheduledShift()) {
+          Guardando turno...
+          } @else {
+          Programar turno
+          }
+        </button>
+      </form>
+
+      @if (loadingScheduledShifts()) {
+      <div class="scheduled-shifts-empty">
+        Cargando turnos programados...
+      </div>
+      } @else if (employeeScheduledShifts().length === 0) {
+      <div class="scheduled-shifts-empty">
+        No hay turnos programados para este trabajador
+        durante el mes seleccionado.
+      </div>
+      } @else {
+      <div class="scheduled-shifts-table-wrapper">
+        <table class="scheduled-shifts-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Entrada</th>
+              <th>Salida</th>
+              <th>Pausa</th>
+              <th>Duración bruta</th>
+              <th>Tiempo efectivo</th>
+              <th>Compensación festivo</th>
+              <th>Observaciones</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (
+            shift of employeeScheduledShifts();
+            track shift.id
+            ) {
+            <tr>
+              <td>
+                {{ shift.shiftDate | date:'dd/MM/yyyy' }}
+              </td>
+
+              <td>
+                {{
+                shift.scheduledStartedAt |
+                date:'HH:mm'
+                }}
+              </td>
+
+              <td>
+                {{
+                shift.scheduledEndedAt |
+                date:'HH:mm'
+                }}
+              </td>
+              <td>
+                @if (
+                shift.breakStartedAt &&
+                shift.breakEndedAt
+                ) {
+                <div class="scheduled-shift-break-summary">
+                  <strong>
+                    {{ shift.breakName || 'Pausa' }}
+                  </strong>
+
+                  <span>
+                    {{ shift.breakStartedAt | date:'HH:mm' }}
+                    –
+                    {{ shift.breakEndedAt | date:'HH:mm' }}
+                  </span>
+
+                  <small>
+                    {{
+                    shift.breakCountsAsWork
+                    ? 'Computable'
+                    : 'No computable'
+                    }}
+                  </small>
+                </div>
+                } @else {
+                —
+                }
+              </td>
+
+              <td>
+                {{ formatDuration(shift.grossScheduledSeconds) }}
+              </td>
+
+              <td>
+                {{
+                formatDuration(
+                shift.scheduledSeconds
+                )
+                }}
+              </td>
+
+              <td>
+                <select class="holiday-compensation-select" [value]="shift.holidayCompensationType ?? ''" [disabled]="
+      updatingScheduledShiftId() === shift.id ||
+      deletingScheduledShiftId() !== null
+    " (change)="
+      updateScheduledShiftCompensation(
+        shift,
+        $event
+      )
+    ">
+                  <option value="">
+                    No aplicable
+                  </option>
+
+                  <option value="PENDING">
+                    Pendiente
+                  </option>
+
+                  <option value="COMPENSATORY_REST">
+                    Descanso compensatorio
+                  </option>
+
+                  <option value="ECONOMIC">
+                    Compensación económica
+                  </option>
+                </select>
+
+                @if (updatingScheduledShiftId() === shift.id) {
+                <small class="holiday-compensation-saving">
+                  Guardando...
+                </small>
+                }
+              </td>
+
+              <td>
+                {{ shift.notes || '—' }}
+              </td>
+
+              <td>
+                <button type="button" class="delete-scheduled-shift-button" [disabled]="
+                        deletingScheduledShiftId() !== null
+                      " (click)="
+                        deleteScheduledShift(shift.id)
+                      ">
+                  @if (
+                  deletingScheduledShiftId() ===
+                  shift.id
+                  ) {
+                  Eliminando...
+                  } @else {
+                  Eliminar
+                  }
+                </button>
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      }
+    </section>
+
+    <section class="weekly-summary-section">
+      <div class="weekly-summary-header">
+        <div>
+          <h3>Resumen semanal</h3>
+          <p>
+            Horas ordinarias, nocturnas y extraordinarias.
+          </p>
+        </div>
+
+        <form class="week-selector" [formGroup]="weeklySummaryForm" (ngSubmit)="loadWeeklySummary()">
+          <div class="contract-field">
+            <label for="summaryDate">
+              Selecciona una fecha de la semana
+            </label>
+
+            <input id="summaryDate" type="date" formControlName="date" />
+          </div>
+
+          <button type="submit" class="load-summary-button" [disabled]="loadingWeeklySummary()">
+            @if (loadingWeeklySummary()) {
+            Calculando...
+            } @else {
+            Consultar
+            }
+          </button>
+        </form>
+      </div>
+
+      @if (loadingWeeklySummary()) {
+      <div class="empty-state">
+        Calculando resumen semanal...
+      </div>
+      } @else if (weeklySummary(); as summary) {
+      <div class="summary-period">
+        Semana del
+        <strong>
+          {{ summary.weekStart | date:'dd/MM/yyyy' }}
+        </strong>
+        al
+        <strong>
+          {{ summary.weekEnd | date:'dd/MM/yyyy' }}
+        </strong>
+      </div>
+      <article class="weekly-summary-stat planned">
+        <span>Horas planificadas</span>
+
+        <strong>
+          {{ formatDuration(summary.plannedSeconds) }}
+        </strong>
+      </article>
+
+      <article class="weekly-summary-stat vacation">
+        <span>Vacaciones</span>
+
+        <strong>
+          {{ formatDuration(summary.vacationSeconds) }}
+        </strong>
+      </article>
+
+      <article class="weekly-summary-stat justified">
+        <span>Otras ausencias justificadas</span>
+
+        <strong>
+          {{
+          formatDuration(
+          summary.otherJustifiedAbsenceSeconds
+          )
+          }}
+        </strong>
+      </article>
+
+      <article class="weekly-summary-stat accounted">
+        <span>Total computado</span>
+
+        <strong>
+          {{ formatDuration(summary.accountedSeconds) }}
+        </strong>
+      </article>
+
+      <article class="weekly-summary-stat missing">
+        <span>Horas pendientes</span>
+
+        <strong>
+          {{ formatDuration(summary.missingSeconds) }}
+        </strong>
+      </article>
+
+      @if (!summary.scheduleConfigured) {
+      <div class="weekly-summary-warning">
+        Este trabajador no tiene una planificación específica
+        para la semana seleccionada. Se utiliza como referencia
+        su jornada contractual.
+      </div>
+      }
+
+      @if (!summary.completeContractWeek) {
+      <div class="incomplete-week-warning">
+        Esta no es una semana contractual completa. Se muestran
+        las horas trabajadas, pero no se calculan horas extra.
+      </div>
+      }
+
+      <div class="summary-grid">
+        <article class="summary-card contracted">
+          <span>Horas contratadas</span>
+          <strong>
+            {{ formatDuration(summary.contractedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="summary-card total">
+          <span>Total trabajado</span>
+          <strong>
+            {{ formatDuration(summary.totalWorkedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="summary-card breaks">
+          <span>Total pausas</span>
+          <strong>
+            {{ formatDuration(summary.totalBreakSeconds) }}
+          </strong>
+        </article>
+
+        <article class="summary-card ordinary">
+          <span>Ordinarias diurnas</span>
+          <strong>
+            {{ formatDuration(summary.ordinaryDaySeconds) }}
+          </strong>
+        </article>
+
+        <article class="summary-card night">
+          <span>Ordinarias nocturnas</span>
+          <strong>
+            {{ formatDuration(summary.ordinaryNightSeconds) }}
+          </strong>
+        </article>
+
+        <article class="summary-card overtime">
+          <span>
+            {{
+            summary.excessClassification === 'COMPLEMENTARY'
+            ? 'Complementarias diurnas'
+            : 'Posibles extras diurnas'
+            }}
+          </span>
+          <strong>
+            {{ formatDuration(summary.overtimeDaySeconds) }}
+          </strong>
+        </article>
+
+        <article class="summary-card overtime-night">
+          <span>
+            {{
+            summary.excessClassification === 'COMPLEMENTARY'
+            ? 'Complementarias nocturnas'
+            : 'Posibles extras nocturnas'
+            }}
+          </span>
+          <strong>
+            {{ formatDuration(summary.overtimeNightSeconds) }}
+          </strong>
+        </article>
+      </div>
+      }
+    </section>
+
+    <section class="employee-weekly-balance">
+      <div class="employee-weekly-balance-header">
+        <div>
+          <p class="eyebrow">
+            Planificación y registro
+          </p>
+
+          <h3>Comparación semanal</h3>
+
+          <p>
+            Compara el horario previsto con las jornadas,
+            pausas y ausencias del trabajador.
+          </p>
+        </div>
+
+        @if (weeklyWorkBalance(); as balance) {
+        <span class="employee-balance-period">
+          {{ balance.weekStart | date:'dd/MM/yyyy' }}
+          –
+          {{ balance.weekEnd | date:'dd/MM/yyyy' }}
+        </span>
+        }
+      </div>
+
+      @if (loadingWeeklyWorkBalance()) {
+      <div class="empty-state">
+        Calculando comparación semanal...
+      </div>
+      } @else if (weeklyWorkBalance(); as balance) {
+      <div class="employee-balance-totals">
+        <article class="employee-balance-total planned">
+          <span>Planificadas</span>
+          <strong>
+            {{ formatDuration(balance.plannedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="employee-balance-total worked">
+          <span>Trabajadas</span>
+          <strong>
+            {{ formatDuration(balance.workedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="employee-balance-total justified">
+          <span>Justificadas</span>
+          <strong>
+            {{ formatDuration(balance.justifiedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="employee-balance-total accounted">
+          <span>Contabilizadas</span>
+          <strong>
+            {{ formatDuration(balance.accountedSeconds) }}
+          </strong>
+        </article>
+
+        <article class="employee-balance-total missing">
+          <span>Pendientes</span>
+          <strong>
+            {{ formatDuration(balance.missingSeconds) }}
+          </strong>
+        </article>
+
+        <article class="employee-balance-total excess">
+          <span>Exceso</span>
+          <strong>
+            {{ formatDuration(balance.excessSeconds) }}
+          </strong>
+        </article>
+      </div>
+
+      <div class="employee-balance-table-wrapper">
+        <table class="employee-balance-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Planificadas</th>
+              <th>Trabajadas</th>
+              <th>Pausas</th>
+              <th>Justificadas</th>
+              <th>Contabilizadas</th>
+              <th>Pendientes</th>
+              <th>Exceso</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (day of balance.days; track day.date) {
+            <tr [class.employee-day-incomplete]="
+                day.status === 'INCOMPLETE'
+              " [class.employee-day-completed]="
+                day.status === 'COMPLETED'
+              " [class.employee-day-leave]="
+                day.status === 'JUSTIFIED_ABSENCE'
+              " [class.employee-day-excess]="
+                day.status === 'EXCESS'
+              " [class.employee-day-holiday]="
+  day.status === 'HOLIDAY'
+">
+              <td>
+                <strong>
+                  @switch (day.dayOfWeek) {
+                  @case ('MONDAY') { Lunes }
+                  @case ('TUESDAY') { Martes }
+                  @case ('WEDNESDAY') { Miércoles }
+                  @case ('THURSDAY') { Jueves }
+                  @case ('FRIDAY') { Viernes }
+                  @case ('SATURDAY') { Sábado }
+                  @case ('SUNDAY') { Domingo }
+                  }
+                </strong>
+
+                <small>
+                  {{ day.date | date:'dd/MM/yyyy' }}
+                </small>
+              </td>
+
+              <td>
+                {{ formatDuration(day.plannedSeconds) }}
+              </td>
+
+              <td>
+                {{ formatDuration(day.workedSeconds) }}
+              </td>
+
+              <td>
+                {{ formatDuration(day.breakSeconds) }}
+              </td>
+
+              <td>
+                {{ formatDuration(day.justifiedSeconds) }}
+              </td>
+
+              <td>
+                {{ formatDuration(day.accountedSeconds) }}
+              </td>
+
+              <td>
+                <span class="employee-balance-value" [class.has-missing]="day.missingSeconds > 0">
+                  {{ formatDuration(day.missingSeconds) }}
+                </span>
+              </td>
+
+              <td>
+                <span class="employee-balance-value" [class.has-excess]="day.excessSeconds > 0">
+                  {{ formatDuration(day.excessSeconds) }}
+                </span>
+              </td>
+
+              <td>
+                <span class="employee-balance-status" [class.holiday]="day.status === 'HOLIDAY'"
+                  [class.day-off]="day.status === 'DAY_OFF'" [class.justified]="
+                    day.status === 'JUSTIFIED_ABSENCE'
+                  " [class.not-started]="
+                    day.status === 'NOT_STARTED'
+                  " [class.in-progress]="
+                    day.status === 'IN_PROGRESS'
+                  " [class.incomplete]="
+                    day.status === 'INCOMPLETE'
+                  " [class.completed]="
+                    day.status === 'COMPLETED'
+                  " [class.excess]="day.status === 'EXCESS'">
+                  @switch (day.status) {
+                  @case ('DAY_OFF') {
+                  Descanso
+                  }
+                  @case ('HOLIDAY') {
+                  Festivo
+                  }
+                  @case ('JUSTIFIED_ABSENCE') {
+                  Ausencia justificada
+                  }
+                  @case ('NOT_STARTED') {
+                  Sin iniciar
+                  }
+                  @case ('IN_PROGRESS') {
+                  En curso
+                  }
+                  @case ('INCOMPLETE') {
+                  Incompleta
+                  }
+                  @case ('COMPLETED') {
+                  Completada
+                  }
+                  @case ('EXCESS') {
+                  Con exceso
+                  }
+                  }
+                </span>
+                @if (day.publicHoliday && day.holidayName) {
+                <small class="employee-holiday-name">
+                  {{ day.holidayName }}
+                </small>
+                }
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      } @else {
+      <div class="empty-state">
+        Selecciona una semana para consultar la comparación.
+      </div>
+      }
+    </section>
+
+    @if (loadingHistory()) {
+    <div class="empty-state">
+      Cargando jornadas...
+    </div>
+    } @else if (employeeHistory().length === 0) {
+    <div class="empty-state">
+      Este trabajador todavía no tiene jornadas registradas.
+    </div>
+    } @else {
+    <div class="history-table-wrapper">
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Entrada</th>
+            <th>Salida</th>
+            <th>Pausas</th>
+            <th>Tiempo trabajado</th>
+            <th>Ubicación</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @for (
+          session of employeeHistory();
+          track session.id
+          ) {
+          <tr>
+            <td>
+              {{ session.workDate | date:'dd/MM/yyyy' }}
+            </td>
+
+            <td>
+              {{ session.startedAt | date:'HH:mm:ss' }}
+            </td>
+
+            <td>
+              @if (session.endedAt) {
+              {{ session.endedAt | date:'HH:mm:ss' }}
+              } @else {
+              —
+              }
+            </td>
+
+            <td>
+              {{ formatDuration(session.totalBreakSeconds) }}
+            </td>
+
+            <td>
+              {{ formatDuration(session.totalWorkedSeconds) }}
+            </td>
+
+            <td>
+              <div class="session-location">
+                @if (
+                session.startLatitude !== null &&
+                session.startLongitude !== null
+                ) {
+                <a [href]="getLocationMapUrl(
+          session.startLatitude,
+          session.startLongitude
+        )" target="_blank" rel="noopener noreferrer">
+                  Ver entrada
+                </a>
+
+                <small>
+                  {{
+                  formatLocationAccuracy(
+                  session.startAccuracyMeters
+                  )
+                  }}
+                </small>
+                } @else {
+                <span>Entrada sin ubicación</span>
+                }
+
+                @if (
+                session.endLatitude !== null &&
+                session.endLongitude !== null
+                ) {
+                <a [href]="getLocationMapUrl(
+          session.endLatitude,
+          session.endLongitude
+        )" target="_blank" rel="noopener noreferrer">
+                  Ver salida
+                </a>
+
+                <small>
+                  {{
+                  formatLocationAccuracy(
+                  session.endAccuracyMeters
+                  )
+                  }}
+                </small>
+                } @else {
+                <span>Salida sin ubicación</span>
+                }
+              </div>
+            </td>
+
+            <td>
+              <span class="session-status" [class.working]="session.status === 'WORKING'"
+                [class.on-break]="session.status === 'ON_BREAK'">
+                @switch (session.status) {
+                @case ('WORKING') {
+                Trabajando
+                }
+                @case ('ON_BREAK') {
+                En pausa
+                }
+                @default {
+                Finalizada
+                }
+                }
+              </span>
+            </td>
+            <td>
+              @if (
+              session.status === 'COMPLETED' &&
+              session.endedAt
+              ) {
+              <button type="button" class="correct-session-button" (click)="openCorrection(session)">
+                Corregir
+              </button>
+              } @else {
+              <span class="unavailable-action">—</span>
+              }
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    }
+  </section>
+  @if (selectedWorkSession(); as session) {
+  <section class="correction-panel">
+    <div class="correction-header">
+      <div>
+        <p class="eyebrow">Corrección de jornada</p>
+
+        <h3>
+          Jornada del
+          {{ session.workDate | date:'dd/MM/yyyy' }}
+        </h3>
+
+        <p>
+          Los cambios quedarán registrados en el historial
+          de auditoría.
+        </p>
+      </div>
+
+      <button type="button" class="close-correction-button" (click)="closeCorrection()">
+        Cerrar
+      </button>
+    </div>
+
+    <form class="correction-form" [formGroup]="correctionForm" (ngSubmit)="submitCorrection()">
+      <div class="correction-field">
+        <label for="correctedStartedAt">
+          Entrada
+        </label>
+
+        <input id="correctedStartedAt" type="datetime-local" formControlName="startedAt" />
+
+        @if (
+        correctionForm.controls.startedAt.touched &&
+        correctionForm.controls.startedAt.invalid
+        ) {
+        <small>Debes indicar la entrada.</small>
+        }
+      </div>
+
+      <div class="correction-field">
+        <label for="correctedEndedAt">
+          Salida
+        </label>
+
+        <input id="correctedEndedAt" type="datetime-local" formControlName="endedAt" />
+
+        @if (
+        correctionForm.controls.endedAt.touched &&
+        correctionForm.controls.endedAt.invalid
+        ) {
+        <small>Debes indicar la salida.</small>
+        }
+      </div>
+
+      <div class="correction-field reason-field">
+        <label for="correctionReason">
+          Motivo de la corrección
+        </label>
+
+        <textarea id="correctionReason" rows="3" maxlength="500" formControlName="reason"
+          placeholder="Explica por qué se modifica esta jornada"></textarea>
+
+        @if (
+        correctionForm.controls.reason.touched &&
+        correctionForm.controls.reason.invalid
+        ) {
+        <small>
+          El motivo debe tener entre 5 y 500 caracteres.
+        </small>
+        }
+      </div>
+
+      <button type="submit" class="save-correction-button" [disabled]="submittingCorrection()">
+        @if (submittingCorrection()) {
+        Guardando corrección...
+        } @else {
+        Guardar corrección
+        }
+      </button>
+    </form>
+
+    <div class="correction-history">
+      <h4>Historial de correcciones</h4>
+
+      @if (loadingCorrections()) {
+      <div class="empty-state">
+        Cargando correcciones...
+      </div>
+      } @else if (
+      workSessionCorrections().length === 0
+      ) {
+      <div class="empty-state">
+        Esta jornada todavía no tiene correcciones.
+      </div>
+      } @else {
+      <div class="correction-list">
+        @for (
+        correction of workSessionCorrections();
+        track correction.id
+        ) {
+        <article class="correction-item">
+          <div class="correction-item-header">
+            <strong>
+              Corrección realizada el
+              {{
+              correction.createdAt |
+              date:'dd/MM/yyyy HH:mm'
+              }}
+            </strong>
+
+            <span>
+              Administrador #{{ correction.correctedById }}
+            </span>
+          </div>
+
+          <div class="correction-comparison">
+            <div>
+              <span>Valores anteriores</span>
+
+              <p>
+                {{
+                correction.originalStartedAt |
+                date:'dd/MM/yyyy HH:mm'
+                }}
+                —
+                {{
+                correction.originalEndedAt |
+                date:'dd/MM/yyyy HH:mm'
+                }}
+              </p>
+
+              <small>
+                Tiempo:
+                {{
+                formatDuration(
+                correction.originalWorkedSeconds
+                )
+                }}
+              </small>
+            </div>
+
+            <div>
+              <span>Valores corregidos</span>
+
+              <p>
+                {{
+                correction.correctedStartedAt |
+                date:'dd/MM/yyyy HH:mm'
+                }}
+                —
+                {{
+                correction.correctedEndedAt |
+                date:'dd/MM/yyyy HH:mm'
+                }}
+              </p>
+
+              <small>
+                Tiempo:
+                {{
+                formatDuration(
+                correction.correctedWorkedSeconds
+                )
+                }}
+              </small>
+            </div>
+          </div>
+
+          <p class="correction-reason">
+            <strong>Motivo:</strong>
+            {{ correction.reason }}
+          </p>
+        </article>
+        }
+      </div>
+      }
+    </div>
+  </section>
+  }
+  }
+</main>
