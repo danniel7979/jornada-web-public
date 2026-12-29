@@ -5,7 +5,7 @@ import {
   ReactiveFormsModule,
   Validators
 } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import { AuthService } from '../../../core/services/auth';
 import { LoginRequest } from '../../../core/models/auth.model';
@@ -15,8 +15,7 @@ import { environment } from
 @Component({
   selector: 'app-login',
   imports: [
-    ReactiveFormsModule,
-    RouterLink
+    ReactiveFormsModule
   ],
   templateUrl: './login.html',
   styleUrl: './login.scss'
@@ -49,13 +48,17 @@ export class Login {
   useDemoAccount(
     accountType: 'ADMIN' | 'EMPLOYEE'
   ): void {
+    if (!this.demoMode) {
+      return;
+    }
+
     const email = accountType === 'ADMIN'
       ? 'admin.demo@jornadalaboral.test'
       : 'empleado.demo@jornadalaboral.test';
 
     this.loginForm.setValue({
       email,
-      password: ''
+      password: environment.demoPassword
     });
 
     this.errorMessage.set('');

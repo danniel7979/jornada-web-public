@@ -13,7 +13,6 @@ export const authInterceptor: HttpInterceptorFn = (
   const token = authService.getToken();
 
   const isPublicAuthRequest =
-    request.url.endsWith('/register') ||
     request.url.endsWith('/login');
 
   if (!token || isPublicAuthRequest) {

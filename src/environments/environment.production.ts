@@ -1,5 +1,6 @@
 export const environment = {
   production: true,
   demo: false,
-  apiUrl: '/api'
+  apiUrl: '/api',
+  demoPassword: ''
 };

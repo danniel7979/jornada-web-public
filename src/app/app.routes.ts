@@ -2,15 +2,13 @@ import { Routes } from '@angular/router';
 
 import { authGuard } from './core/guards/auth.guard';
 import { Login } from './pages/auth/login/login';
-import { Register } from './pages/auth/register/register';
 import { Dashboard } from './pages/dashboard/dashboard';
 import { adminGuard } from './core/guards/admin-guard';
-
 export const routes: Routes = [
   {
     path: 'register',
-    component: Register,
-    title: 'Crear cuenta | Jornada Laboral'
+    redirectTo: 'login',
+    pathMatch: 'full'
   },
   {
     path: 'login',
